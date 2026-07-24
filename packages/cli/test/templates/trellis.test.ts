@@ -79,6 +79,17 @@ describe("trellis template constants", () => {
     return match[1];
   }
 
+  function workflowPhaseSection(content: string, step: string): string {
+    const pattern = new RegExp(
+      `#### ${step.replace(".", "\\.")}[^\\n]*\\n([\\s\\S]*?)(?=\\n#### |\\n## |$)`,
+    );
+    const match = pattern.exec(content);
+    if (!match) {
+      throw new Error(`workflow.md step ${step} must exist`);
+    }
+    return match[1];
+  }
+
   function platformBlock(section: string, openingMarker: string): string {
     const normalizedSection = section.replace(/\r\n/g, "\n");
     const escaped = openingMarker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -289,6 +300,16 @@ describe("trellis template constants", () => {
         "failed-verification items unchecked",
       );
       expect(inline, `${name}:in_progress-inline`).toContain("reopen");
+
+      const implement = workflowPhaseSection(content, "2.1");
+      expect(implement, `${name}:2.1`).toContain("exact legacy checklist line");
+      expect(implement, `${name}:2.1`).toContain("outcome");
+      expect(implement, `${name}:2.1`).toContain("verification evidence");
+
+      const check = workflowPhaseSection(content, "2.2");
+      expect(check, `${name}:2.2`).toContain("exact legacy checklist line");
+      expect(check, `${name}:2.2`).toContain("outcome");
+      expect(check, `${name}:2.2`).toContain("verification evidence");
     }
   });
 
@@ -307,12 +328,16 @@ describe("trellis template constants", () => {
       expect(content, relativePath).toContain(
         "checked item as a claim to audit, not proof of completion",
       );
-      expect(content, relativePath).toContain("Report every required unchecked item");
+      expect(content, relativePath).toContain(
+        "Report every required item that remains unchecked",
+      );
       expect(content, relativePath).toContain(
         "reopen invalidated items and mark newly verified items",
       );
-      expect(content, relativePath).toContain("delegated reviewer reports item IDs");
+      expect(content, relativePath).toContain("delegated reviewer reports each item ID");
       expect(content, relativePath).toContain("does not edit execution checkboxes");
+      expect(content, relativePath).toContain("outcome");
+      expect(content, relativePath).toContain("verification evidence");
     }
   });
 
@@ -552,11 +577,14 @@ describe("getAllAgents", () => {
 
   it("channel implement/check agents preserve single-writer progress semantics", () => {
     expect(implementAgentTemplate).toContain("only checklist writer");
+    expect(implementAgentTemplate).toContain("Do not edit execution checkboxes");
     expect(implementAgentTemplate).toContain("verification evidence");
     expect(implementAgentTemplate).toContain("remain unchecked");
 
     expect(checkAgentTemplate).toContain("checkbox alone is not proof");
-    expect(checkAgentTemplate).toContain("unchecked required items");
+    expect(checkAgentTemplate).toContain("required items that remain unchecked");
+    expect(checkAgentTemplate).toContain("outcome");
+    expect(checkAgentTemplate).toContain("verification evidence");
     expect(checkAgentTemplate).toContain("Do not edit execution checkboxes");
   });
 

@@ -47,8 +47,8 @@ Run the project's lint, type-check, and test commands. Fix any failures before p
 When `implement.md` exists:
 
 - Treat a checked item as a claim to audit, not proof of completion; verify the implementation and item-level evidence.
-- Report every required unchecked item and every checked item whose evidence is invalid.
-- In the supervising main session, reopen invalidated items and mark newly verified items. A delegated reviewer reports item IDs (or exact legacy checklist lines) and does not edit execution checkboxes.
+- Report every required item that remains unchecked and every checked item whose evidence is invalid.
+- In the supervising main session, reopen invalidated items and mark newly verified items. A delegated reviewer reports each item ID (or exact legacy checklist line), outcome, and verification evidence, and does not edit execution checkboxes.
 
 ### Code Quality
 

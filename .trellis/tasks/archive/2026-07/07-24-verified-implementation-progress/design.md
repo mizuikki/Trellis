@@ -23,7 +23,7 @@ Legacy plans remain valid. When a legacy item has no stable ID, a worker reports
 
 ### Completion ownership
 
-The main session owns every write to `implement.md` during execution:
+The main session owns every execution-checkbox write to `implement.md` during execution:
 
 - Inline mode: the main session implements, runs the item's declared verification, and changes only that item from `[ ]` to `[x]`.
 - Platform sub-agent mode: the implement worker does not edit `implement.md`; it returns item IDs, outcomes, and verification evidence. The main session reconciles the report and marks verified items.

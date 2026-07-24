@@ -290,7 +290,9 @@ Added verification-gated implementation progress contracts across workflows, pla
 
 ### Testing
 
-- Validation was not recorded for this session.
+- `pnpm lint`: passed
+- `pnpm typecheck`: passed
+- `pnpm test`: passed (333 Core tests, 1 skipped; 1,477 CLI tests)
 
 ### Status
 

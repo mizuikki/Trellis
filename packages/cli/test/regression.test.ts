@@ -4554,6 +4554,7 @@ print(len(index))
       for (const { filePath, content, role } of roles) {
         if (role === "implement") {
           expect(content, filePath).toContain("only checklist writer");
+          expect(content, filePath).toContain("Do not edit execution checkboxes");
           expect(content, filePath).toContain("stable ID");
           expect(content, filePath).toMatch(
             /exact (?:legacy )?checklist line(?: for a legacy plan)?/,
@@ -4564,13 +4565,17 @@ print(len(index))
           expect(content, filePath).toContain("remain unchecked");
         } else {
           expect(content, filePath).toContain("checkbox alone is not proof");
-          expect(content, filePath).toContain("unchecked required items");
+          expect(content, filePath).toMatch(
+            /required items? that remains? unchecked/,
+          );
           expect(content, filePath).toContain("stable ID");
           expect(content, filePath).toMatch(
             /exact (?:legacy )?checklist line(?: for a legacy plan)?/,
           );
           expect(content, filePath).toContain("must be reopened");
           expect(content, filePath).toContain("newly verified items");
+          expect(content, filePath).toContain("outcome");
+          expect(content, filePath).toContain("verification evidence");
           expect(content, filePath).toContain("Do not edit execution checkboxes");
         }
       }

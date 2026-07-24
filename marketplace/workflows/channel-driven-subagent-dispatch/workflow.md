@@ -258,7 +258,7 @@ Runtime consumers tolerate missing or seed-only manifests for compatibility, but
 
 Goal: the main session turns reviewed planning artifacts into checked code through channel workers.
 
-When `implement.md` exists, its checklist is the durable progress record. New plans use stable `I-NNN` item IDs and item-level reproducible verification; legacy items may be identified by quoting their exact checklist line. The supervising main session is the sole checkbox writer. Channel workers only report IDs, outcomes, and evidence; partial, blocked, unauthorized skipped, or failed-verification items stay `[ ]`. If later review invalidates a checked item, the main session reopens it until the issue is fixed and reverified.
+When `implement.md` exists, its checklist is the durable progress record. New plans use stable `I-NNN` item IDs and item-level reproducible verification; legacy items may be identified by quoting their exact checklist line. The supervising main session is the sole checkbox writer. Channel workers only report stable item IDs or exact legacy checklist lines, outcomes, and evidence; partial, blocked, unauthorized skipped, or failed-verification items stay `[ ]`. If later review invalidates a checked item, the main session reopens it until the issue is fixed and reverified.
 
 #### 2.1 Implement `[required · repeatable]`
 
@@ -283,7 +283,7 @@ trellis channel wait impl-<topic> --as main --kind done --from implement --timeo
 trellis channel messages impl-<topic> --raw --from implement --last 20
 ```
 
-Omit the `design.md` or `implement.md` `--file` when the file does not exist. The brief must state the worker goal, forbidden actions, validation commands, and expected completion summary. It must also forbid editing `implement.md` checkboxes and require each attempted item ID, outcome, and verification evidence. After reading the worker result, the main session marks only verified items `[x]`.
+Omit the `design.md` or `implement.md` `--file` when the file does not exist. The brief must state the worker goal, forbidden actions, validation commands, and expected completion summary. It must also forbid editing `implement.md` checkboxes and require each attempted item by stable ID (or exact legacy checklist line), with outcome and verification evidence. After reading the worker result, the main session marks only verified items `[x]`.
 
 Native sub-agent fallback is allowed only when the user explicitly asks for it or a host-only capability is required.
 
@@ -333,7 +333,7 @@ trellis channel send cr-<topic> --as main --to check-cx --text-file /tmp/check-b
 trellis channel wait cr-<topic> --as main --kind done --from check-cc,check-cx --all --timeout 30m
 ```
 
-Check workers should directly fix clear issues without editing execution checkboxes. The brief requires them to audit checked items against implementation and verification evidence, report unchecked required items, and return invalidated/newly verified item IDs. The main session reads raw events, makes the final judgment, and reconciles or reopens checklist items.
+Check workers should directly fix clear issues without editing execution checkboxes. The brief requires them to audit checked items against implementation and verification evidence, report each required item that remains unchecked and each invalidated/newly verified item by stable ID (or exact legacy checklist line), with outcome and verification evidence. The main session reads raw events, makes the final judgment, and reconciles or reopens checklist items.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi]
 
@@ -341,11 +341,11 @@ Check workers should directly fix clear issues without editing execution checkbo
 
 Load `trellis-check` or use a channel-driven check worker. If issues are found, fix and re-check until green.
 
-When `implement.md` exists, reconcile it after the check: mark newly verified items, reopen invalidated items, and do not leave required unchecked work unreported.
+When `implement.md` exists, reconcile it after the check: mark newly verified items, reopen invalidated items, and do not leave required work that remains unchecked unreported.
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-**Final pass (before Phase 3.4 commit)**: compare every checked `implement.md` item with implementation and verification evidence, report every required unchecked item, and reconcile invalidated/newly verified items through the main session.
+**Final pass (before Phase 3.4 commit)**: compare every checked `implement.md` item with implementation and verification evidence, report every required item that remains unchecked, and reconcile invalidated/newly verified items through the main session.
 
 #### 2.3 Rollback `[on demand]`
 
