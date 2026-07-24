@@ -4525,6 +4525,46 @@ print(len(index))
     }
   });
 
+  it("all agent-capable platform outputs preserve verified progress ownership", () => {
+    const rolePath = (filePath: string): "implement" | "check" | undefined => {
+      const match = filePath.match(
+        /(?:^|\/)(?:agents|droids)\/trellis-(implement|check)(?:\.agent)?\.(?:md|toml|json)$/,
+      ) ?? filePath.match(
+        /^\.(?:reasonix|kimi-code)\/skills\/trellis-(implement|check)\/SKILL\.md$/,
+      );
+      return match?.[1] as "implement" | "check" | undefined;
+    };
+
+    for (const platform of PLATFORM_IDS) {
+      if (!AI_TOOLS[platform].templateContext.agentCapable) continue;
+
+      const templates = collectPlatformTemplates(platform);
+      expect(templates, `${platform} templates must be collectable`).toBeInstanceOf(Map);
+      const roles = [...(templates ?? new Map<string, string>()).entries()]
+        .map(([filePath, content]) => ({ filePath, content, role: rolePath(filePath) }))
+        .filter((entry): entry is { filePath: string; content: string; role: "implement" | "check" } =>
+          entry.role !== undefined,
+        );
+
+      expect(
+        roles.map(({ role }) => role).sort(),
+        `${platform} should ship both progress-aware roles`,
+      ).toEqual(["check", "implement"]);
+
+      for (const { filePath, content, role } of roles) {
+        if (role === "implement") {
+          expect(content, filePath).toContain("only checklist writer");
+          expect(content, filePath).toContain("verification evidence");
+          expect(content, filePath).toContain("remain unchecked");
+        } else {
+          expect(content, filePath).toContain("checkbox alone is not proof");
+          expect(content, filePath).toContain("unchecked required items");
+          expect(content, filePath).toContain("Do not edit execution checkboxes");
+        }
+      }
+    }
+  });
+
   it("[issue-241-followup] Codex role profiles keep recursion guards without disabling native subagents", () => {
     // Native Codex subagents are bounded by their documented depth limit and
     // the profiles' direct-execution guidance. The legacy per-profile feature

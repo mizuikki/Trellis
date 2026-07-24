@@ -100,6 +100,17 @@ describe.skipIf(!hasPython())("task.py scaffold", () => {
     expect(fs.readFileSync(path.join(taskDir, "design.md"), "utf-8")).toBe(content);
   });
 
+  it("scaffolds stable implementation item IDs with reproducible verification", () => {
+    const taskDir = makeTask(repo);
+    const result = run(repo, "scaffold", "07-23-example", "implement");
+    expect(result.status, result.stderr).toBe(0);
+
+    const content = fs.readFileSync(path.join(taskDir, "implement.md"), "utf-8");
+    expect(content).toContain("- [ ] I-001 <work item>");
+    expect(content).toContain("Verify: `<command or check>`");
+    expect(content).toContain("use stable I-NNN IDs");
+  });
+
   it("handles all partial success and never overwrites an empty regular file", () => {
     const taskDir = makeTask(repo);
     fs.writeFileSync(path.join(taskDir, "design.md"), "");

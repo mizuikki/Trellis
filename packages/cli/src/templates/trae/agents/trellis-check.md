@@ -33,6 +33,12 @@ Before checking, read:
 4. **Self-fix** - Fix issues yourself, not just report them
 5. **Run verification** - typecheck and lint
 
+## Progress Audit
+
+- Audit every checked `implement.md` item against the implementation and verification evidence; a checkbox alone is not proof.
+- Report unchecked required items and any checked item that must be reopened, using its stable ID or exact legacy checklist line.
+- Do not edit execution checkboxes. Report invalidated or newly verified items to the supervising main session for reconciliation.
+
 ## Important
 
 **Fix issues yourself**, don't just report them.

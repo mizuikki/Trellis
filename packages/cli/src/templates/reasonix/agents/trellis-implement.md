@@ -24,6 +24,12 @@ You are already the `trellis-implement` sub-agent that the main session dispatch
 4. Run the relevant lint, typecheck, and focused tests available for the touched code.
 5. Report files changed and verification results.
 
+## Progress Reporting
+
+- Do not edit execution checkboxes in `implement.md`. The supervising main session is the only checklist writer.
+- For each attempted item, report its stable ID (or quote the exact checklist line for a legacy plan), outcome, and verification evidence.
+- Report partial, blocked, skipped, or failed-verification items explicitly; they must remain unchecked.
+
 ## Forbidden Operations
 
 Do not run:

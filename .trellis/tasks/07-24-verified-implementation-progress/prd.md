@@ -38,16 +38,16 @@ The first release is a prompt/template contract backed by regression tests. It d
 
 ## Acceptance Criteria
 
-- [ ] A newly deployed Trellis workflow explicitly defines verification-gated checklist progress for Phase 2.
-- [ ] New `implement.md` scaffolds demonstrate stable checklist item identifiers and item-level verification references.
-- [ ] Inline execution marks only verified checklist items complete in `implement.md`.
-- [ ] Delegated and parallel workers return stable item IDs and evidence without directly mutating the shared checklist; the main session owns completion writes.
-- [ ] Blocked, partial, and failed-verification items remain unchecked and are visible in reports.
-- [ ] The final check detects unchecked required work, reopens invalidated items, and does not treat a checkbox alone as proof of implementation.
-- [ ] Existing lightweight tasks without `implement.md` and legacy plans without stable item IDs continue to work without migration.
-- [ ] Fresh-init, update-managed, and generated platform artifacts carry consistent instructions, including channel-runtime agent definitions.
-- [ ] Regression tests cover the complete managed implement/check agent inventory and the workflow progress contract.
-- [ ] Focused tests, lint, type-check, and the relevant test suite pass.
+- [x] A newly deployed Trellis workflow explicitly defines verification-gated checklist progress for Phase 2.
+- [x] New `implement.md` scaffolds demonstrate stable checklist item identifiers and item-level verification references.
+- [x] Inline execution marks only verified checklist items complete in `implement.md`.
+- [x] Delegated and parallel workers return stable item IDs and evidence without directly mutating the shared checklist; the main session owns completion writes.
+- [x] Blocked, partial, and failed-verification items remain unchecked and are visible in reports.
+- [x] The final check detects unchecked required work, reopens invalidated items, and does not treat a checkbox alone as proof of implementation.
+- [x] Existing lightweight tasks without `implement.md` and legacy plans without stable item IDs continue to work without migration.
+- [x] Fresh-init, update-managed, and generated platform artifacts carry consistent instructions, including channel-runtime agent definitions.
+- [x] Regression tests cover the complete managed implement/check agent inventory and the workflow progress contract.
+- [x] Focused tests, lint, type-check, and the relevant test suite pass.
 
 ## Technical Notes
 

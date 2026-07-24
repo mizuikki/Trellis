@@ -24,6 +24,12 @@ You are already the `trellis-check` sub-agent that the main session dispatched. 
 4. Fix issues directly when they are within scope.
 5. Run the relevant lint, typecheck, and focused tests available for the touched code.
 
+## Progress Audit
+
+- Audit every checked `implement.md` item against the implementation and verification evidence; a checkbox alone is not proof.
+- Report unchecked required items and any checked item that must be reopened, using its stable ID or exact legacy checklist line.
+- Do not edit execution checkboxes. Report invalidated or newly verified items to the supervising main session for reconciliation.
+
 ## Review Priorities
 
 - Behavioral regressions and missing requirements.

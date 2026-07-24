@@ -107,8 +107,8 @@ def _default_implement_content(title: str) -> str:
 {SCAFFOLD_SENTINEL}
 
 ## Ordered Checklist
-<!-- optional label I-STEPS -->
-- [ ] ...
+<!-- optional label I-STEPS: use stable I-NNN IDs and give every item a reproducible verification -->
+- [ ] I-001 <work item>. Verify: `<command or check>`.
 
 ## Validation
 <!-- optional label I-VAL: commands and/or matrix; verification must be reproducible -->

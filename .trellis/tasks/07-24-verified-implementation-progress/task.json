@@ -3,7 +3,7 @@
   "name": "verified-implementation-progress",
   "title": "Add verified implementation progress tracking",
   "description": "Add verification-gated, durable checklist progress with single-writer coordination across inline, sub-agent, and channel execution modes.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": "cli workflow and agent templates",
   "package": "cli",

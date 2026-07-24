@@ -42,6 +42,14 @@ Run the project's lint, type-check, and test commands. Fix any failures before p
 
 ## Step 4: Review Against Checklist
 
+### Implementation Progress
+
+When `implement.md` exists:
+
+- Treat a checked item as a claim to audit, not proof of completion; verify the implementation and item-level evidence.
+- Report every required unchecked item and every checked item whose evidence is invalid.
+- In the supervising main session, reopen invalidated items and mark newly verified items. A delegated reviewer reports item IDs (or exact legacy checklist lines) and does not edit execution checkboxes.
+
 ### Code Quality
 
 - [ ] Linter passes?

@@ -24,6 +24,8 @@ Rules:
 - Keep changes focused on the requested scope.
 - When touching platform registries or template lists, search first so you do not miss mirrored update paths.
 - If you modify `.trellis/scripts/`, keep `packages/cli/src/templates/trellis/scripts/` in sync.
+- Do not edit execution checkboxes in `implement.md`; the supervising main session is the only checklist writer.
+- For each attempted item, report its stable ID (or exact checklist line for a legacy plan), outcome, and verification evidence. Partial, blocked, skipped, or failed-verification items remain unchecked.
 - Do not make destructive git changes unless explicitly asked.
 
 Before finishing, summarize:
