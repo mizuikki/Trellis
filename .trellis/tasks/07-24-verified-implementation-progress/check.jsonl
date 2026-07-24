@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/cli/backend/quality-guidelines.md", "reason": "Template consistency, writer audits, and quality requirements"}
+{"file": ".trellis/spec/cli/backend/workflow-state-contract.md", "reason": "Verify breadcrumb clauses and required workflow enforcement"}
+{"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "Regression and integration test expectations"}
+{"file": ".trellis/spec/cli/backend/platform-integration.md", "reason": "Verify every platform receives semantically consistent role templates"}
+{"file": ".trellis/tasks/07-24-verified-implementation-progress/research/progress-tracking-product-patterns.md", "reason": "Validate implementation against researched ownership and verification patterns"}

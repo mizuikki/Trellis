@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/cli/backend/platform-integration.md", "reason": "Cross-platform agent template delivery and generated-file consistency rules"}
+{"file": ".trellis/spec/cli/backend/workflow-state-contract.md", "reason": "Workflow-state breadcrumb ownership and per-turn enforcement contract"}
+{"file": ".trellis/spec/cli/backend/script-conventions.md", "reason": "Canonical task scaffold and source/dogfood Python synchronization rules"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Audit repeated role templates and avoid missed mirrored surfaces"}
+{"file": ".trellis/tasks/07-24-verified-implementation-progress/research/progress-tracking-product-patterns.md", "reason": "Product evidence for durable progress and single-writer coordination"}
