@@ -6,7 +6,6 @@ import {
   PLATFORM_IDS,
 } from "../../src/configurators/index.js";
 import type { AITool } from "../../src/types/ai-tools.js";
-import { getSkillTemplates } from "../../src/templates/common/index.js";
 import {
   scriptsInit,
   commonInit,
@@ -129,6 +128,9 @@ describe("trellis template constants", () => {
       const content = fs.readFileSync(path.join(repoRoot, relativePath), "utf-8");
       expect(content).not.toContain("# Design -");
       expect(content).not.toContain("# Implement -");
+      expect(content).toContain("stable `I-NNN` ID");
+      expect(content).toContain("item-level reproducible verification");
+      expect(content).toContain("legacy plans remain valid");
     }
     expect(commonTaskArtifacts).toContain('SCAFFOLD_SENTINEL = "<!-- trellis:scaffold-unfilled -->"');
     expect(commonTaskArtifacts).toContain("def _default_design_content");
@@ -290,16 +292,28 @@ describe("trellis template constants", () => {
     }
   });
 
-  it("common check skill audits and reconciles implementation progress", () => {
-    const checkSkill = getSkillTemplates().find(({ name }) => name === "check");
-    expect(checkSkill).toBeDefined();
-    const content = checkSkill?.content ?? "";
+  it("all check-skill source consumers audit and reconcile implementation progress", () => {
+    const repoRoot = fs.existsSync(path.join(process.cwd(), "marketplace"))
+      ? process.cwd()
+      : path.resolve(process.cwd(), "../..");
+    const sourceConsumers = [
+      "packages/cli/src/templates/common/skills/check.md",
+      "packages/cli/src/templates/codex/skills/check/SKILL.md",
+      "packages/cli/src/templates/copilot/prompts/check.prompt.md",
+    ];
 
-    expect(content).toContain("checked item as a claim to audit, not proof of completion");
-    expect(content).toContain("Report every required unchecked item");
-    expect(content).toContain("reopen invalidated items and mark newly verified items");
-    expect(content).toContain("delegated reviewer reports item IDs");
-    expect(content).toContain("does not edit execution checkboxes");
+    for (const relativePath of sourceConsumers) {
+      const content = fs.readFileSync(path.join(repoRoot, relativePath), "utf-8");
+      expect(content, relativePath).toContain(
+        "checked item as a claim to audit, not proof of completion",
+      );
+      expect(content, relativePath).toContain("Report every required unchecked item");
+      expect(content, relativePath).toContain(
+        "reopen invalidated items and mark newly verified items",
+      );
+      expect(content, relativePath).toContain("delegated reviewer reports item IDs");
+      expect(content, relativePath).toContain("does not edit execution checkboxes");
+    }
   });
 
   it("[codex-native-subagents] workflow.md preserves the dispatch prompt for Codex native fallback", () => {
