@@ -263,3 +263,39 @@ Selectively adapted upstream v0.6.8 Kimi Code support, corrected the non-interac
 ### Next Steps
 
 - None - task complete
+
+
+## Session 8: Verified implementation progress tracking
+
+**Date**: 2026-07-25
+**Task**: Verified implementation progress tracking
+**Package**: cli
+**Branch**: `feat/verified-implementation-progress`
+
+### Summary
+
+Added verification-gated implementation progress contracts across workflows, platform templates, and regression coverage.
+
+### Main Changes
+
+- Detailed change bullets were not supplied; see the summary above.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3e712a5b` | (see git log) |
+| `f8452498` | (see git log) |
+| `5d629a03` | (see git log) |
+
+### Testing
+
+- Validation was not recorded for this session.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
