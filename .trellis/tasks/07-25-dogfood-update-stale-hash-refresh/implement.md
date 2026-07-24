@@ -6,7 +6,7 @@
 - [x] I-002 Wire repair into the no-content-change early path and the normal `filesToHash` path; keep dry-run non-mutating; allow hash-only repair on same version without forcing unrelated behavior changes. Verify: code review of both branches around the existing `No file changes needed` / `filesToHash` blocks.
 - [x] I-003 Add integration coverage in `packages/cli/test/commands/update.integration.test.ts` (or adjacent focused test file) for: stale hash + equal content version bump; dry-run no writes; user-modified file not overwritten by repair alone. Verify: `pnpm --filter @mizuikki/trellis test -- packages/cli/test/commands/update.integration.test.ts` (or the chosen file) passes.
 - [x] I-004 Run targeted CLI tests for update/hash/dogfood surfaces touched. Verify: `pnpm --filter @mizuikki/trellis test -- packages/cli/test/commands/update.integration.test.ts packages/cli/test/utils/template-hash.test.ts packages/cli/test/commands/dogfood-update.test.ts`.
-- [ ] I-005 Optional post-fix smoke on this source checkout: `pnpm build && trellis dogfood-update --migrate` should preview hash repairs + version bump when starting from restored `1.0.0` + stale hashes. Verify: preview patch includes `.trellis/.template-hashes.json` and `.trellis/.version` (apply only with explicit user approval).
+- [x] I-005 Optional post-fix smoke on this source checkout: `pnpm build && trellis dogfood-update --migrate` should preview hash repairs + version bump when starting from restored `1.0.0` + stale hashes. Verify: preview patch includes `.trellis/.template-hashes.json` and `.trellis/.version` (apply only with explicit user approval).
 
 ## Validation
 
