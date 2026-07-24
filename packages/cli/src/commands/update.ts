@@ -1100,15 +1100,26 @@ function preserveManagedFileChanges(
   }
 }
 
-function collectMissingManagedFileHashes(
+/**
+ * Collect content-matching managed files whose stored hash is missing or stale.
+ *
+ * Only true content matches (`status === "unchanged"`) are eligible. Files moved
+ * into `unchangedFiles` by `preserveManagedFileChanges` keep `status: "changed"`
+ * and must not receive a template hash while disk content still differs.
+ */
+function collectHashRepairs(
   changes: ChangeAnalysis,
   hashes: TemplateHashes,
 ): Map<string, string> {
   const files = new Map<string, string>();
-  const managedFiles = new Set([FILE_NAMES.AGENTS, COPILOT_INSTRUCTIONS_PATH]);
 
   for (const file of changes.unchangedFiles) {
-    if (managedFiles.has(file.relativePath) && !hashes[file.relativePath]) {
+    if (file.status !== "unchanged") {
+      continue;
+    }
+    const storedHash = hashes[file.relativePath];
+    const expectedHash = computeHash(file.newContent);
+    if (!storedHash || storedHash !== expectedHash) {
       files.set(file.relativePath, file.newContent);
     }
   }
@@ -2448,10 +2459,7 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
   // Analyze changes (pass hashes for modification detection)
   let changes = analyzeChanges(cwd, hashes, templates);
   preserveManagedFileChanges(changes, options.preserveManagedFiles);
-  let missingManagedFileHashes = collectMissingManagedFileHashes(
-    changes,
-    hashes,
-  );
+  let hashRepairs = collectHashRepairs(changes, hashes);
 
   if (options.failOnConflicts) {
     const conflicts: UpdateConflict[] = [];
@@ -2518,28 +2526,34 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
     !hasPendingMigrations &&
     !hasSafeDeletes
   ) {
-    if (!options.dryRun && missingManagedFileHashes.size > 0) {
-      updateHashes(cwd, missingManagedFileHashes);
+    if (!options.dryRun) {
+      // Repair missing/stale hashes for content-matching managed files.
+      // Allowed on same version so a manual template sync can heal the manifest
+      // without a version bump.
+      if (hashRepairs.size > 0) {
+        updateHashes(cwd, hashRepairs);
+      }
+
+      if (!isSameVersion) {
+        // Version changed but no file content changes — still update the stamp
+        updateVersionFile(cwd);
+      }
     }
 
     if (isSameVersion) {
       console.log(chalk.green("✓ Already up to date!"));
-    } else {
-      // Version changed but no file changes needed — still update the version stamp
-      updateVersionFile(cwd);
-      if (isUpgrade) {
-        console.log(
-          chalk.green(
-            `✓ No file changes needed for ${projectVersion} → ${cliVersion}`,
-          ),
-        );
-      } else if (isDowngrade) {
-        console.log(
-          chalk.green(
-            `✓ No file changes needed for ${projectVersion} → ${cliVersion} (downgrade)`,
-          ),
-        );
-      }
+    } else if (isUpgrade) {
+      console.log(
+        chalk.green(
+          `✓ No file changes needed for ${projectVersion} → ${cliVersion}`,
+        ),
+      );
+    } else if (isDowngrade) {
+      console.log(
+        chalk.green(
+          `✓ No file changes needed for ${projectVersion} → ${cliVersion} (downgrade)`,
+        ),
+      );
     }
     return { status: "noop" };
   }
@@ -2667,7 +2681,7 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
     hashes = loadHashes(cwd);
     changes = analyzeChanges(cwd, hashes, templates);
     preserveManagedFileChanges(changes, options.preserveManagedFiles);
-    missingManagedFileHashes = collectMissingManagedFileHashes(changes, hashes);
+    hashRepairs = collectHashRepairs(changes, hashes);
 
     // Hardcoded: Rename traces-*.md to journal-*.md in workspace directories
     // Why hardcoded: The migration system only supports fixed path renames, not pattern-based.
@@ -2802,8 +2816,10 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
   // Update version file
   updateVersionFile(cwd);
 
-  // Update template hashes for new, auto-updated, and overwritten files
-  const filesToHash = new Map<string, string>(missingManagedFileHashes);
+  // Update template hashes for content-matching repairs, new, auto-updated,
+  // and overwritten files. Repairs cover stale/missing hashes when disk already
+  // matches the template (including mixed runs that also write other files).
+  const filesToHash = new Map<string, string>(hashRepairs);
   for (const file of changes.newFiles) {
     filesToHash.set(file.relativePath, file.newContent);
   }

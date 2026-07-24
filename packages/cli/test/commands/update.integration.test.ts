@@ -207,37 +207,24 @@ describe("update() integration", () => {
   it("#1 same version update is a true no-op (zero file changes, no backup)", async () => {
     await setupProject();
 
-    // Full snapshot before update
-    const snapshotBefore = new Map<string, string>();
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else
-          snapshotBefore.set(
-            path.relative(tmpDir, full),
-            fs.readFileSync(full, "utf-8"),
-          );
-      }
-    };
-    walk(tmpDir);
+    const hashRelative = `${DIR_NAMES.WORKFLOW}/.template-hashes.json`;
 
+    const snapshot = (): Map<string, string> => {
+      const out = new Map<string, string>();
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else out.set(path.relative(tmpDir, full), fs.readFileSync(full, "utf-8"));
+        }
+      };
+      walk(tmpDir);
+      return out;
+    };
+
+    const snapshotBefore = snapshot();
     await update({});
-
-    // Full snapshot after update
-    const snapshotAfter = new Map<string, string>();
-    const walk2 = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk2(full);
-        else
-          snapshotAfter.set(
-            path.relative(tmpDir, full),
-            fs.readFileSync(full, "utf-8"),
-          );
-      }
-    };
-    walk2(tmpDir);
+    const snapshotAfter = snapshot();
 
     // No files added or removed
     const addedFiles = [...snapshotAfter.keys()].filter(
@@ -249,18 +236,29 @@ describe("update() integration", () => {
     expect(addedFiles).toEqual([]);
     expect(removedFiles).toEqual([]);
 
-    // No file contents changed
+    // Content files must not change. Hash-manifest repair alone is allowed on
+    // the first same-version pass when init left a content-matching template
+    // unhashed (e.g. .trellis/.gitignore is excluded from init walks).
     const changedFiles: string[] = [];
     for (const [filePath, content] of snapshotBefore) {
       if (snapshotAfter.get(filePath) !== content) {
         changedFiles.push(filePath);
       }
     }
-    expect(changedFiles).toEqual([]);
+    expect(changedFiles.filter((f) => f !== hashRelative)).toEqual([]);
 
     // No backup directory created
     const entries = fs.readdirSync(path.join(tmpDir, DIR_NAMES.WORKFLOW));
     expect(entries.filter((e) => e.startsWith(".backup-")).length).toBe(0);
+
+    // After hashes converge, a second same-version update is a true no-op.
+    const converged = snapshot();
+    await update({});
+    const afterSecond = snapshot();
+    expect([...afterSecond.keys()].sort()).toEqual([...converged.keys()].sort());
+    for (const [filePath, content] of converged) {
+      expect(afterSecond.get(filePath)).toBe(content);
+    }
   });
 
   it("does not query a package registry for the latest version", async () => {
@@ -936,6 +934,127 @@ describe("update() integration", () => {
 
     // .version must be updated to the current CLI version
     expect(fs.readFileSync(versionPath, "utf-8")).toBe(VERSION);
+  });
+
+  it("#12a version-only upgrade repairs stale hashes for content-matching files", async () => {
+    await setupProject();
+
+    const versionPath = versionFilePath();
+    const hashFile = hashFilePath();
+    const content = readProjectFile(MANAGED_FILE);
+    const expectedHash = computeHash(content);
+    const staleHash = computeHash(`${content}\n# stale marker\n`);
+
+    fs.writeFileSync(versionPath, "0.3.0-rc.6");
+    const hashes = readHashesV2(hashFile);
+    hashes[MANAGED_FILE] = staleHash;
+    writeHashesV2(hashFile, hashes);
+
+    expect(staleHash).not.toBe(expectedHash);
+
+    await update({});
+
+    expect(fs.readFileSync(versionPath, "utf-8")).toBe(VERSION);
+    expect(readProjectFile(MANAGED_FILE)).toBe(content);
+    expect(readHashesV2(hashFile)[MANAGED_FILE]).toBe(expectedHash);
+  });
+
+  it("#12a2 dry-run version-only path does not write hashes or .version", async () => {
+    await setupProject();
+
+    const versionPath = versionFilePath();
+    const hashFile = hashFilePath();
+    const content = readProjectFile(MANAGED_FILE);
+    const staleHash = computeHash(`${content}\n# stale marker\n`);
+
+    fs.writeFileSync(versionPath, "0.3.0-rc.6");
+    const hashes = readHashesV2(hashFile);
+    hashes[MANAGED_FILE] = staleHash;
+    writeHashesV2(hashFile, hashes);
+    const hashFileBefore = fs.readFileSync(hashFile, "utf-8");
+
+    await update({ dryRun: true });
+
+    expect(fs.readFileSync(versionPath, "utf-8")).toBe("0.3.0-rc.6");
+    expect(fs.readFileSync(hashFile, "utf-8")).toBe(hashFileBefore);
+    expect(readProjectFile(MANAGED_FILE)).toBe(content);
+  });
+
+  it("#12a3 same-version update repairs stale hashes without changing .version", async () => {
+    await setupProject();
+
+    const versionPath = versionFilePath();
+    const hashFile = hashFilePath();
+    const content = readProjectFile(MANAGED_FILE);
+    const expectedHash = computeHash(content);
+    const staleHash = computeHash(`${content}\n# stale marker\n`);
+
+    expect(fs.readFileSync(versionPath, "utf-8").trim()).toBe(VERSION);
+
+    const hashes = readHashesV2(hashFile);
+    hashes[MANAGED_FILE] = staleHash;
+    writeHashesV2(hashFile, hashes);
+
+    await update({});
+
+    expect(fs.readFileSync(versionPath, "utf-8").trim()).toBe(VERSION);
+    expect(readProjectFile(MANAGED_FILE)).toBe(content);
+    expect(readHashesV2(hashFile)[MANAGED_FILE]).toBe(expectedHash);
+  });
+
+  it("#12a4 hash repair does not overwrite true user modifications", async () => {
+    await setupProject();
+
+    const userContent = "# user customized managed file\n";
+    const versionPath = versionFilePath();
+    const hashFile = hashFilePath();
+    const originalHash = readHashesV2(hashFile)[MANAGED_FILE];
+
+    fs.writeFileSync(versionPath, "0.3.0-rc.6");
+    writeProjectFile(MANAGED_FILE, userContent);
+    // Wrong/stale hash must not cause silent overwrite when content differs.
+    const hashes = readHashesV2(hashFile);
+    hashes[MANAGED_FILE] = computeHash("unrelated stale bytes\n");
+    writeHashesV2(hashFile, hashes);
+
+    await update({ skipAll: true });
+
+    expect(readProjectFile(MANAGED_FILE)).toBe(userContent);
+    // Skipped user modifications keep the pre-update hash entry (not blessed).
+    expect(readHashesV2(hashFile)[MANAGED_FILE]).toBe(
+      computeHash("unrelated stale bytes\n"),
+    );
+    expect(readHashesV2(hashFile)[MANAGED_FILE]).not.toBe(
+      computeHash(userContent),
+    );
+    expect(originalHash).toBeDefined();
+    expect(fs.readFileSync(versionPath, "utf-8")).toBe(VERSION);
+  });
+
+  it("#12a5 preserveManagedFiles does not bless non-matching content with template hash", async () => {
+    await setupProject();
+
+    const configPath = projectFile(".trellis/config.yaml");
+    const projectConfig = `${fs.readFileSync(configPath, "utf-8")}\npackages:\n  cli:\n    path: packages/cli\ndefault_package: cli\n`;
+    fs.writeFileSync(configPath, projectConfig);
+
+    const hashFile = hashFilePath();
+    const hashes = readHashesV2(hashFile);
+    const staleHash = computeHash("unrelated stale config bytes\n");
+    hashes[".trellis/config.yaml"] = staleHash;
+    writeHashesV2(hashFile, hashes);
+
+    await update({
+      overwriteManagedFiles: true,
+      preserveManagedFiles: [".trellis/config.yaml"],
+    });
+
+    expect(fs.readFileSync(configPath, "utf-8")).toBe(projectConfig);
+    // Preserved non-matching files stay out of hash repair even with stale entries.
+    expect(readHashesV2(hashFile)[".trellis/config.yaml"]).toBe(staleHash);
+    expect(readHashesV2(hashFile)[".trellis/config.yaml"]).not.toBe(
+      computeHash(projectConfig),
+    );
   });
 
   it("#12b versioned upgrade scenario applies auto-updates, additive config sections, and modified-file skips", async () => {
