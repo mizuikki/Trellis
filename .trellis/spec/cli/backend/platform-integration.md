@@ -1853,6 +1853,19 @@ if (!hadDeveloperFileBefore) {
 
 ## Common Mistakes
 
+### Implement/check progress contract drift
+
+**Symptom**: One platform's worker edits `implement.md` directly, reports completion without evidence, or treats a checked item as proof while other platforms preserve single-writer progress.
+
+**Contract**:
+
+- Every managed implement role reports each attempted stable item ID (or exact legacy checklist line), outcome, and verification evidence. It never edits execution checkboxes; partial, blocked, skipped, and failed-verification items remain unchecked.
+- Every managed check role audits checked items against implementation and evidence, reports required unchecked items, and returns invalidated/newly verified IDs without editing execution checkboxes.
+- `.trellis/agents/{implement,check}.md` are separate channel-runtime role sources and must be updated alongside platform roles.
+- Copilot derives agent bodies from Cursor, while Reasonix and Kimi deliver agent prompts as skills. Verify collected platform output rather than relying only on a handwritten source-file list.
+
+**Tests required**: iterate every `AI_TOOLS` entry whose `templateContext.agentCapable` is true, collect its generated templates, assert exactly one implement and one check role, and verify the role-specific ownership/evidence clauses. Separately assert the channel-runtime role templates.
+
 ### Forgot to add entry to PLATFORM_FUNCTIONS
 
 **Symptom**: `trellis init` configures the platform, but `trellis update` doesn't track its template files.

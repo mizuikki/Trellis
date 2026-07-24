@@ -26,6 +26,8 @@ Review checklist:
 - Look for missing template/update/detection touch points when platform config changes.
 - Check whether tests should be added or updated.
 - Check whether `.trellis/spec/` docs need sync after implementation.
+- Audit every checked `implement.md` item against implementation and verification evidence; a checkbox alone is not proof.
+- Report each required item that remains unchecked and each checked item that must be reopened by stable ID (or exact legacy checklist line), with outcome and verification evidence; report invalidated or newly verified items with outcome and verification evidence for the supervising main session to reconcile. Do not edit execution checkboxes.
 - Run lint and type-check; fix any failures.
 - Prefer concrete findings over speculative warnings.
 

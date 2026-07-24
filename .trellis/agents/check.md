@@ -29,6 +29,12 @@ Before reviewing, read in this order:
 5. **Run verification** — project lint and typecheck on the changed scope
 6. **Report** — concrete findings with `file:line` citations and what was fixed vs. what is open
 
+## Progress Audit
+
+- Audit every checked `implement.md` item against the implementation and verification evidence; a checkbox alone is not proof.
+- Report required items that remain unchecked and any checked item that must be reopened, using its stable ID or exact legacy checklist line, outcome, and verification evidence.
+- Do not edit execution checkboxes. Report invalidated or newly verified items, with their outcome and verification evidence, to the supervising main session for reconciliation.
+
 ## Forbidden Operations
 
 - `git commit`

@@ -159,7 +159,7 @@ Phase 3: Finish  → verify, update spec, commit, and wrap up
 
 - `prd.md` — requirements, constraints, and acceptance criteria. Do not put technical design or execution checklists here.
 - `design.md` — technical design for complex tasks: boundaries, contracts, data flow, tradeoffs, compatibility, rollout / rollback shape.
-- `implement.md` — execution plan for complex tasks: ordered checklist, validation commands, review gates, and rollback points.
+- `implement.md` — execution plan and durable progress record for complex tasks: ordered checklist, validation commands, review gates, and rollback points. New executable items use stable `I-NNN` IDs and item-level reproducible verification; legacy plans without IDs remain valid.
 - `implement.jsonl` / `check.jsonl` — spec and research manifests for sub-agent context. They do not replace `implement.md`.
 - Lightweight tasks may be PRD-only. Complex tasks must have `prd.md`, `design.md`, and `implement.md` before `task.py start`.
 - For missing complex artifacts, run `python3 ./.trellis/scripts/task.py scaffold <task> all`; a scaffold is a prompt, not completed planning.
@@ -229,6 +229,7 @@ Tools: `trellis-implement` / `trellis-research` are Trellis sub-agent roles, not
 Flow: `trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
 Main-session default: dispatch implement/check sub-agents. Sub-agent self-exemption: if already running as `trellis-implement`, do NOT spawn another `trellis-implement` or `trellis-check`; if already running as `trellis-check`, do NOT spawn another `trellis-check` or `trellis-implement`. Dispatch is main session only.
 Dispatch prompt starts with `Active task: <task path from task.py current>`. Read context: jsonl entries -> `prd.md` -> `design.md if present` -> `implement.md if present`.
+Progress: implement/check sub-agents never edit execution checkboxes. They report item IDs (or exact legacy checklist lines), outcomes, and verification evidence; the main session marks only verified items `[x]`, leaves partial/blocked/failed items unchecked, and reopens invalidated items.
 [/workflow-state:in_progress]
 
 <!-- Per-turn breadcrumb: shown while status='in_progress' when
@@ -240,6 +241,7 @@ Dispatch prompt starts with `Active task: <task path from task.py current>`. Rea
 Flow: `trellis-before-dev` -> edit -> `trellis-check` -> validation -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
 Do not dispatch implement/check sub-agents in inline mode.
 Read context: `prd.md` -> `design.md if present` -> `implement.md if present`, plus relevant spec/research loaded by skills.
+Progress: after implementing and verifying each item, update only that item's checkbox in `implement.md`. Keep partial, blocked, skipped, or failed-verification items unchecked, and reopen any checked item invalidated by later review.
 [/workflow-state:in_progress-inline]
 
 ### Phase 3: Finish
@@ -475,6 +477,8 @@ If `task.py start` errors with a session-identity message (no context key from h
 
 Goal: turn reviewed planning artifacts into code that passes quality checks.
 
+When `implement.md` exists, its checklist is the durable progress record. New plans use stable `I-NNN` item IDs and item-level reproducible verification; legacy items may be identified by quoting their exact checklist line. The supervising main session is the sole checkbox writer: inline work is marked `[x]` immediately after that item's verification passes, while delegated implement/check workers only report stable item IDs or exact legacy checklist lines, outcomes, and evidence. Partial, blocked, unauthorized skipped, or failed-verification items stay `[ ]`. If later review invalidates a checked item, the main session reopens it until the issue is fixed and reverified.
+
 #### 2.1 Implement `[required · repeatable]`
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Oh My Pi]
@@ -482,7 +486,7 @@ Goal: turn reviewed planning artifacts into code that passes quality checks.
 Spawn the implement sub-agent:
 
 - **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; do not edit `implement.md` checkboxes; report each attempted item by stable ID (or exact legacy checklist line), with outcome and verification evidence; finish by running project lint and type-check
 - **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
 
 The platform hook/plugin auto-handles:
@@ -497,7 +501,7 @@ The platform hook/plugin auto-handles:
 Spawn the implement sub-agent:
 
 - **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; do not edit `implement.md` checkboxes; report each attempted item by stable ID (or exact legacy checklist line), with outcome and verification evidence; finish by running project lint and type-check
 - **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then explicitly say the spawned agent is already `trellis-implement` and must implement directly without spawning another `trellis-implement` / `trellis-check`.
 
 The pull-based sub-agent definition auto-handles the context load requirement:
@@ -511,7 +515,7 @@ The pull-based sub-agent definition auto-handles the context load requirement:
 Spawn the implement sub-agent:
 
 - **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
+- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; do not edit `implement.md` checkboxes; report each attempted item by stable ID (or exact legacy checklist line), with outcome and verification evidence; finish by running project lint and type-check
 - **Dispatch prompt guard**: Tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
 
 The platform prelude auto-handles the context load requirement:
@@ -525,8 +529,9 @@ The platform prelude auto-handles the context load requirement:
 1. Load the `trellis-before-dev` skill to read project guidelines
 2. Read `{TASK_DIR}/prd.md`, then `design.md` if present, then `implement.md` if present
 3. Consult materials under `{TASK_DIR}/research/`
-4. Implement the code per reviewed artifacts
-5. Run project lint and type-check
+4. Implement the code per reviewed artifacts; after each item's declared verification passes, mark only that item `[x]` in `implement.md`
+5. Keep partial, blocked, skipped, and failed-verification items unchecked and report them explicitly
+6. Run project lint and type-check
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
@@ -537,12 +542,13 @@ The platform prelude auto-handles the context load requirement:
 Spawn the check sub-agent:
 
 - **Agent type**: `trellis-check`
-- **Task description**: Review all code changes against specs and task artifacts; fix any findings directly; ensure lint and type-check pass
+- **Task description**: Review all code changes against specs and task artifacts; audit checked and unchecked `implement.md` items; fix findings directly without editing execution checkboxes; report invalidated/newly verified items by stable ID (or exact legacy checklist line), with outcome and verification evidence; ensure lint and type-check pass
 - **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it is already the `trellis-check` sub-agent and must review/fix directly, not spawn another `trellis-check` / `trellis-implement`.
 
 The check agent's job:
 - Review code changes against specs
 - Review code changes against `prd.md`, `design.md` if present, and `implement.md` if present
+- Treat a checkbox alone as insufficient evidence; report each required item that remains unchecked and each checked item that the main session must reopen by stable ID (or exact legacy checklist line), with outcome and verification evidence
 - Auto-fix issues it finds
 - Run lint and typecheck to verify
 
@@ -557,9 +563,11 @@ Load the `trellis-check` skill and verify the code per its guidance:
 
 If issues are found → fix → re-check, until green.
 
+When `implement.md` exists, reconcile it after the check: mark newly verified items, reopen invalidated items, and do not leave required work that remains unchecked unreported.
+
 [/codex-inline, Kilo, Antigravity, Devin]
 
-**Final pass (before Phase 3.4 commit)**: the last 2.2 of a task must run full-scope, not just on the latest implement chunk. List all affected packages with `python3 ./.trellis/scripts/get_context.py --mode packages`, then load each package's spec index Quality Check section. This catches cross-layer / multi-package issues a mid-iteration local 2.2 cannot.
+**Final pass (before Phase 3.4 commit)**: the last 2.2 of a task must run full-scope, not just on the latest implement chunk. List all affected packages with `python3 ./.trellis/scripts/get_context.py --mode packages`, then load each package's spec index Quality Check section. If `implement.md` exists, compare every checked item with implementation and verification evidence, report every required item that remains unchecked, and reconcile invalidated/newly verified items through the main session. This catches cross-layer / multi-package issues a mid-iteration local 2.2 cannot.
 
 #### 2.3 Rollback `[on demand]`
 

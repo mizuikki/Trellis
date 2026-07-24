@@ -55,20 +55,13 @@ describe("trellis template constants", () => {
     gitignoreTemplate,
   };
 
-  function inProgressBreadcrumb(): string {
-    const inProgressMatch = /\[workflow-state:in_progress\]([\s\S]*?)\[\/workflow-state:in_progress\]/.exec(
-      workflowMdTemplate,
-    );
-    if (!inProgressMatch) {
-      throw new Error("in_progress breadcrumb block must exist in workflow.md");
-    }
-    return inProgressMatch[1];
-  }
-
-  function workflowStateBreadcrumb(status: string): string {
+  function workflowStateBreadcrumb(
+    status: string,
+    content = workflowMdTemplate,
+  ): string {
     const match = new RegExp(
       `\\[workflow-state:${status}\\]([\\s\\S]*?)\\[/workflow-state:${status}\\]`,
-    ).exec(workflowMdTemplate);
+    ).exec(content);
     if (!match) {
       throw new Error(`${status} breadcrumb block must exist in workflow.md`);
     }
@@ -80,6 +73,17 @@ describe("trellis template constants", () => {
       `#### ${step.replace(".", "\\.")}[^\\n]*\\n([\\s\\S]*?)(?=\\n#### |\\n### |$)`,
     );
     const match = pattern.exec(workflowMdTemplate);
+    if (!match) {
+      throw new Error(`workflow.md step ${step} must exist`);
+    }
+    return match[1];
+  }
+
+  function workflowPhaseSection(content: string, step: string): string {
+    const pattern = new RegExp(
+      `#### ${step.replace(".", "\\.")}[^\\n]*\\n([\\s\\S]*?)(?=\\n#### |\\n## |$)`,
+    );
+    const match = pattern.exec(content);
     if (!match) {
       throw new Error(`workflow.md step ${step} must exist`);
     }
@@ -135,6 +139,9 @@ describe("trellis template constants", () => {
       const content = fs.readFileSync(path.join(repoRoot, relativePath), "utf-8");
       expect(content).not.toContain("# Design -");
       expect(content).not.toContain("# Implement -");
+      expect(content).toContain("stable `I-NNN` ID");
+      expect(content).toContain("item-level reproducible verification");
+      expect(content).toContain("legacy plans remain valid");
     }
     expect(commonTaskArtifacts).toContain('SCAFFOLD_SENTINEL = "<!-- trellis:scaffold-unfilled -->"');
     expect(commonTaskArtifacts).toContain("def _default_design_content");
@@ -243,12 +250,103 @@ describe("trellis template constants", () => {
     }
   });
 
+  it("all bundled workflows define verification-gated single-writer progress", () => {
+    const repoRoot = fs.existsSync(path.join(process.cwd(), "marketplace"))
+      ? process.cwd()
+      : path.resolve(process.cwd(), "../..");
+    const workflows = new Map<string, string>([
+      ["default", workflowMdTemplate],
+      [
+        "native",
+        fs.readFileSync(path.join(repoRoot, "marketplace/workflows/native/workflow.md"), "utf-8"),
+      ],
+      [
+        "tdd",
+        fs.readFileSync(path.join(repoRoot, "marketplace/workflows/tdd/workflow.md"), "utf-8"),
+      ],
+      [
+        "channel",
+        fs.readFileSync(
+          path.join(repoRoot, "marketplace/workflows/channel-driven-subagent-dispatch/workflow.md"),
+          "utf-8",
+        ),
+      ],
+    ]);
+
+    for (const [name, content] of workflows) {
+      expect(content, name).toContain("durable progress record");
+      expect(content, name).toContain("sole checkbox writer");
+      expect(content, name).toContain("verification evidence");
+      expect(content, name).toContain("unchecked");
+      expect(content, name).toContain("reopen");
+
+      const delegated = workflowStateBreadcrumb("in_progress", content);
+      expect(delegated, `${name}:in_progress`).toContain(
+        "never edit execution checkboxes",
+      );
+      expect(delegated, `${name}:in_progress`).toContain("verification evidence");
+      expect(delegated, `${name}:in_progress`).toContain(
+        "main session marks only verified items",
+      );
+      expect(delegated, `${name}:in_progress`).toContain("unchecked");
+      expect(delegated, `${name}:in_progress`).toContain("reopen");
+
+      const inline = workflowStateBreadcrumb("in_progress-inline", content);
+      expect(inline, `${name}:in_progress-inline`).toContain(
+        "update only that item's checkbox",
+      );
+      expect(inline, `${name}:in_progress-inline`).toMatch(/verif(?:y|ying|ication)/);
+      expect(inline, `${name}:in_progress-inline`).toContain(
+        "failed-verification items unchecked",
+      );
+      expect(inline, `${name}:in_progress-inline`).toContain("reopen");
+
+      const implement = workflowPhaseSection(content, "2.1");
+      expect(implement, `${name}:2.1`).toContain("exact legacy checklist line");
+      expect(implement, `${name}:2.1`).toContain("outcome");
+      expect(implement, `${name}:2.1`).toContain("verification evidence");
+
+      const check = workflowPhaseSection(content, "2.2");
+      expect(check, `${name}:2.2`).toContain("exact legacy checklist line");
+      expect(check, `${name}:2.2`).toContain("outcome");
+      expect(check, `${name}:2.2`).toContain("verification evidence");
+    }
+  });
+
+  it("all check-skill source consumers audit and reconcile implementation progress", () => {
+    const repoRoot = fs.existsSync(path.join(process.cwd(), "marketplace"))
+      ? process.cwd()
+      : path.resolve(process.cwd(), "../..");
+    const sourceConsumers = [
+      "packages/cli/src/templates/common/skills/check.md",
+      "packages/cli/src/templates/codex/skills/check/SKILL.md",
+      "packages/cli/src/templates/copilot/prompts/check.prompt.md",
+    ];
+
+    for (const relativePath of sourceConsumers) {
+      const content = fs.readFileSync(path.join(repoRoot, relativePath), "utf-8");
+      expect(content, relativePath).toContain(
+        "checked item as a claim to audit, not proof of completion",
+      );
+      expect(content, relativePath).toContain(
+        "Report every required item that remains unchecked",
+      );
+      expect(content, relativePath).toContain(
+        "reopen invalidated items and mark newly verified items",
+      );
+      expect(content, relativePath).toContain("delegated reviewer reports each item ID");
+      expect(content, relativePath).toContain("does not edit execution checkboxes");
+      expect(content, relativePath).toContain("outcome");
+      expect(content, relativePath).toContain("verification evidence");
+    }
+  });
+
   it("[codex-native-subagents] workflow.md preserves the dispatch prompt for Codex native fallback", () => {
     // The in_progress breadcrumb instructs the main agent to prefix
     // dispatch prompts with "Active task: <path>". Codex uses native
     // SubagentStart context injection, but retains this child-side fallback
     // whenever a project hook is unavailable or untrusted.
-    const block = inProgressBreadcrumb();
+    const block = workflowStateBreadcrumb("in_progress");
     expect(block).toContain("Active task:");
     expect(workflowMdTemplate).toContain("native Codex `SubagentStart`");
     expect(workflowMdTemplate).toContain("child-side pull fallback");
@@ -340,7 +438,7 @@ describe("trellis template constants", () => {
     // The in_progress breadcrumb may be injected into sub-agent turns on some
     // hosts, so its main-session dispatch guidance must not recursively apply
     // to a sub-agent that is already doing the requested work.
-    const block = inProgressBreadcrumb();
+    const block = workflowStateBreadcrumb("in_progress");
     expect(block).toContain("Main-session default");
     expect(block).toContain("Sub-agent self-exemption");
     expect(block).toContain("already running as `trellis-implement`");
@@ -475,6 +573,19 @@ describe("getAllAgents", () => {
     const agents = getAllAgents();
     expect(agents.get("implement.md")).toBe(implementAgentTemplate);
     expect(agents.get("check.md")).toBe(checkAgentTemplate);
+  });
+
+  it("channel implement/check agents preserve single-writer progress semantics", () => {
+    expect(implementAgentTemplate).toContain("only checklist writer");
+    expect(implementAgentTemplate).toContain("Do not edit execution checkboxes");
+    expect(implementAgentTemplate).toContain("verification evidence");
+    expect(implementAgentTemplate).toContain("remain unchecked");
+
+    expect(checkAgentTemplate).toContain("checkbox alone is not proof");
+    expect(checkAgentTemplate).toContain("required items that remain unchecked");
+    expect(checkAgentTemplate).toContain("outcome");
+    expect(checkAgentTemplate).toContain("verification evidence");
+    expect(checkAgentTemplate).toContain("Do not edit execution checkboxes");
   });
 
   it("each agent body starts with `---` frontmatter and a matching name field", () => {

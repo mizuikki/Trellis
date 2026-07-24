@@ -140,12 +140,12 @@ Triggered or optional questions:
 
 | ID | Required answer |
 |----|-----------------|
-| I-STEPS | What is the ordered, checkable work? |
+| I-STEPS | What is the ordered, checkable work? Give each executable item a stable `I-NNN` ID and an item-level reproducible verification. |
 | I-VAL | How can another agent reproduce verification, including pass criteria? |
 | I-ROLL | What concrete rollback steps, checkpoints, files, or commands apply? Use N/A only with a reason. |
 | I-EXIT | What task-specific blockers and entry/exit criteria apply? Reference global workflow gates instead of copying them. |
 
-Project-specific plans may add I-LOG, I-MULTI, I-NONGOAL, or I-PROGRESS when useful; they are not global defaults. D-RISK owns rollback strategy while I-ROLL owns concrete rollback actions. D-TEST owns design-level coverage intent while I-VAL owns reproducible checks. `implement.md` references design decisions instead of duplicating them.
+Project-specific plans may add I-LOG, I-MULTI, I-NONGOAL, or I-PROGRESS when useful; they are not global defaults. D-RISK owns rollback strategy while I-ROLL owns concrete rollback actions. D-TEST owns design-level coverage intent while I-VAL owns reproducible checks. `implement.md` references design decisions instead of duplicating them. Stable item IDs and verification references are a prompt contract for new plans, not a parsed schema; legacy plans remain valid.
 
 ### Authoring Review
 

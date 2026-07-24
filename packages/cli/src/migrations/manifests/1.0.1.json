@@ -1,0 +1,9 @@
+{
+  "version": "1.0.1",
+  "description": "Patch release for verified implementation progress reporting across workflow and agent templates.",
+  "breaking": false,
+  "recommendMigrate": false,
+  "changelog": "**Bug Fixes:**\n- fix(workflow): require delegated implement/check reports to identify each item by stable ID or exact legacy checklist line, outcome, and verification evidence.\n- fix(templates): align generated check-agent and workflow templates with the single-writer execution-checkbox contract.",
+  "migrations": [],
+  "notes": "Run trellis update to refresh workflow and agent templates with the verified progress-reporting contract."
+}

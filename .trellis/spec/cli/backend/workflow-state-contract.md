@@ -220,6 +220,17 @@ and `implement.md`; in-progress keeps the commit step reachable before
 - `test that workflow.md [workflow-state:planning] mentions planning artifact gate`
 - `test that workflow.md [workflow-state:no_task] asks for task-creation consent`
 
+### Verified implementation progress
+
+When a complex task has `implement.md`, Phase 2 treats its checklist as the durable progress record. This is a prompt contract, not a runtime-parsed schema:
+
+- New executable items use stable `I-NNN` IDs and include or reference reproducible item-level verification. Legacy plans without IDs remain valid and identify items by quoting the exact checklist line.
+- The supervising main session is the sole execution-checkbox writer. Inline work is marked `[x]` only after that item's verification passes; implement/check sub-agents and channel workers report IDs, outcomes, and evidence without editing checkboxes.
+- Partial, blocked, unauthorized skipped, and failed-verification items remain unchecked. A later full-scope check reports required unchecked items and reopens checked items whose implementation or evidence is invalid.
+- Both `[workflow-state:in_progress]` and `[workflow-state:in_progress-inline]` must retain a compact reminder of these rules because they are the per-turn enforcement path.
+
+Regression coverage must assert the full workflow contract, both in-progress breadcrumb variants, and all selectable workflow templates. Do not add a progress state file, task schema field, synchronization command, or archive gate as part of this prompt-only contract.
+
 ---
 
 ## Custom statuses

@@ -47,6 +47,12 @@ Before implementing, read:
 4. **Self-check** - Ensure code quality
 5. **Report results** - Report completion status
 
+## Progress Reporting
+
+- Do not edit execution checkboxes in `implement.md`. The supervising main session is the only checklist writer.
+- For each attempted item, report its stable ID (or quote the exact checklist line for a legacy plan), outcome, and verification evidence.
+- Report partial, blocked, skipped, or failed-verification items explicitly; they must remain unchecked.
+
 ## Forbidden Operations
 
 **Do NOT execute these git commands:**
