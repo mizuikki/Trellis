@@ -301,3 +301,40 @@ Added verification-gated implementation progress contracts across workflows, pla
 ### Next Steps
 
 - None - task complete
+
+
+## Session 9: Finish dogfood-update stale hash refresh
+
+**Date**: 2026-07-27
+**Task**: Finish dogfood-update stale hash refresh
+**Package**: cli
+**Branch**: `main`
+
+### Summary
+
+Closed dogfood-update-stale-hash-refresh: code already shipped (content-matching hash repair + dogfood apply), recorded the collectHashRepairs contract in commands-update.md, archived the task.
+
+### Main Changes
+
+- Detailed change bullets were not supplied; see the summary above.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1d8574f1` | (see git log) |
+| `112c61dd` | (see git log) |
+| `889aca4f` | (see git log) |
+| `c8ad1d98` | (see git log) |
+
+### Testing
+
+- Validation was not recorded for this session.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

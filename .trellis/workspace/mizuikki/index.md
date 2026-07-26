@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
-- **Last Active**: 2026-07-25
+- **Total Sessions**: 9
+- **Last Active**: 2026-07-27
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~301 | Active |
+| `journal-1.md` | ~340 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-07-27 | Finish dogfood-update stale hash refresh | `1d8574f1`, `112c61dd`, `889aca4f`, `c8ad1d98` | `main` |
 | 8 | 2026-07-25 | Verified implementation progress tracking | `3e712a5b`, `f8452498`, `5d629a03` | `feat/verified-implementation-progress` |
 | 7 | 2026-07-23 | Sync upstream v0.6.8 Kimi support | `f005c5cb` | `sync/upstream-v0.6.8` |
 | 6 | 2026-07-23 | Migrate fork package namespace | `3ca64b99` | `feat/fork-local-version-management` |
