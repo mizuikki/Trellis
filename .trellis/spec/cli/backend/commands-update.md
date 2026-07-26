@@ -229,7 +229,7 @@ Order of operations in `commands/update.ts:update` (after the `Proceed?` confirm
 
 8. **Version stamp** — `commands/update.ts:updateVersionFile` writes `cliVersion` to `.trellis/.version`.
 
-9. **Hash refresh** — every newly-written file (`newFiles`, `autoUpdateFiles`, overwritten `changedFiles`, plus any `missingAgentsMdHash` entry from `collectMissingAgentsMdHash`) gets its hash recomputed and saved via `utils/template-hash.ts:updateHashes`. `.new` copies and skipped files do NOT get their hash updated — the original file's recorded hash continues to drive the next-update conflict decision.
+9. **Hash refresh** — `commands/update.ts:collectHashRepairs` seeds the hash write set with every true content-matching file (`unchangedFiles` with `status === "unchanged"`) whose stored hash is missing or stale, then unions newly-written files (`newFiles`, `autoUpdateFiles`, overwritten `changedFiles`). The combined map is saved via `utils/template-hash.ts:updateHashes`. This runs on both the normal write path and the no-content-change early path (version-only / already-up-to-date with zero file writes). Hash-only repairs are allowed on same-version runs without forcing a `.version` rewrite. `.new` copies, skipped conflicts, and true user-modified files do NOT get their hashes updated — the original file's recorded hash continues to drive the next-update conflict decision.
 
 10. **Migration task creation** — only when the upgrade crosses a manifest with `breaking: true` AND a non-empty `migrationGuide` (collected via `migrations/index.ts:getMigrationMetadata`). `update()` writes `.trellis/tasks/<MM-DD>-migrate-to-<cliVersion>/` containing `task.json` (built via `utils/task-json.ts:emptyTaskJson`) and `prd.md` listing every guide and AI-instruction block. Skipped if the directory already exists. Assignee is read from `.trellis/.developer` via the strict `name=<value>` regex — DO NOT change this to a raw `.trim()` (see Common Pitfalls).
 
@@ -245,9 +245,28 @@ Order of operations in `commands/update.ts:update` (after the `Proceed?` confirm
 - `computeHash(content)` for inline checks (`isKnownUntrackedTemplate`, `safe-file-delete` matching)
 - `isTemplateModified(cwd, path, hashes)` in `classifyMigrations`
 - `renameHash` / `removeHash` during migrations
-- `updateHashes(cwd, files)` at the end
+- `collectHashRepairs(changes, hashes)` after analysis (and again after `preserveManagedFileChanges`)
+- `updateHashes(cwd, files)` on both the no-content-change early path and the normal write path
 
 `saveHashes` (called by `updateHashes`/`renameHash`/`removeHash`) writes `.trellis/.template-hashes.json` via `writeFileAtomic` (temp file in the same dir + rename), not a direct `writeFileSync`. A crash mid-write can no longer truncate the manifest to `{}`, which would otherwise make every managed file look user-modified on the next run. See [Filesystem Safety § 1](./filesystem-safety.md).
+
+### Content-matching hash repair
+
+**Contract**: when on-disk content already equals the collected target template, the stored hash must converge to `computeHash(templateContent)`. Missing and stale entries are repaired; file content is not rewritten for these paths.
+
+Eligibility is intentionally narrow:
+
+| Eligible | Not eligible |
+|---|---|
+| `unchangedFiles` entries with `status === "unchanged"` (disk === template) | `changedFiles` / user-modified content |
+| Missing key or `storedHash !== computeHash(newContent)` | Files only present because `preserveManagedFileChanges` moved them into `unchangedFiles` while still carrying `status: "changed"` |
+| Non-dry-run runs that are allowed to write project state | `--dry-run` (no hash or version writes) |
+
+Why this exists: version-only upgrades and co-deployed template syncs can leave disk bytes matching the new templates while `.template-hashes.json` still records pre-sync digests. Without repair, the next real template change classifies those pristine files as **Modified by you** even though the user never edited them.
+
+`trellis dogfood-update` inherits this automatically because it runs `update(...)` in an isolated worktree; a version-only dogfood preview can therefore include `.template-hashes.json` repairs, not only a `.version` bump.
+
+Coverage: `update.integration.test.ts` `#12a` / `#12a2` / `#12a3` / `#12a4` (stale repair on upgrade, dry-run non-mutation, same-version hash-only repair, user-modified preservation).
 
 `migrations.md` documents the relationship to `allowed_hashes` in `safe-file-delete` migrations: the hash file tracks "Trellis-installed bytes" (so update can detect user edits); `allowed_hashes` is a bounded set of "known-pristine bytes" the manifest blesses for auto-deletion. They are different sets — a user file might have a recorded hash but not be `allowed_hashes`-eligible.
 
@@ -337,10 +356,11 @@ Symptom: every `trellis update` shows the same hooks/settings file as auto-updat
 
 ### "Modified by you" on a file the user never touched
 
-Two failure modes here:
+Three failure modes here:
 
-1. The file was written before hash tracking existed for that path (legacy install). Solution for AGENTS.md is `LEGACY_UNTRACKED_AGENTS_MD_BLOCK_HASHES`. Adding the same escape hatch for other paths is acceptable but should be a last resort — the proper fix is to backfill hashes.
+1. The file was written before hash tracking existed for that path (legacy install). Solution for AGENTS.md is `LEGACY_UNTRACKED_AGENTS_MD_BLOCK_HASHES`. Adding the same escape hatch for other paths is acceptable but should be a last resort — the proper fix is to backfill hashes via `collectHashRepairs`.
 2. Two writers produced byte-different content for the same path. The classic case: `.agents/skills/<skill>/SKILL.md` written by both Codex and Gemini configurators with platform-specific `{{CMD_REF:name}}` resolution. Fix: use `configurators/shared.ts:resolvePlaceholdersNeutral` for shared destinations. See `platform-integration.md > "Rule: .agents/skills/ writes use resolvePlaceholdersNeutral()"`.
+3. Disk content already matches the target template, but `.template-hashes.json` still has a missing/stale digest (common after a feature PR co-commits source templates and deployed copies, then a later version-only `update` / `dogfood-update` only bumps `.version`). Fix lives in `collectHashRepairs`: content-equal managed files get their stored hash rewritten without rewriting file content. Do **not** reintroduce an allowlist-only missing-hash backfill — every true `status === "unchanged"` managed file is eligible.
 
 ### `--allow-downgrade` is a foot-gun
 
