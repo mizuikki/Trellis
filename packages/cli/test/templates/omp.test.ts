@@ -116,6 +116,203 @@ describe("omp templates", () => {
     expect(context).toContain(`${path.relative(root, task).replace(/\\/g, "/")}/implement.md`);
   });
 
+  it("keeps binary/NUL referenced files metadata-only without body injection", () => {
+    const root = fs.mkdtempSync(path.join(tmpdir(), "trellis-omp-binary-context-"));
+    const task = path.join(root, ".trellis", "tasks", "bounded-context");
+    fs.mkdirSync(path.join(root, ".trellis", "spec"), { recursive: true });
+    fs.mkdirSync(task, { recursive: true });
+    const bodyMarker = "OMP_BINARY_BODY_MARKER";
+    const binary = Buffer.concat([
+      Buffer.from("PNG", "utf8"),
+      Buffer.from([0x00, 0xff, 0xfe]),
+      Buffer.from(bodyMarker, "utf8"),
+    ]);
+    fs.writeFileSync(path.join(root, ".trellis", "spec", "design.png"), binary);
+    fs.writeFileSync(
+      path.join(root, ".trellis", "spec", "invalid.bin"),
+      Buffer.from([0xff, 0xfe, 0xfd]),
+    );
+    fs.writeFileSync(
+      path.join(task, "implement.jsonl"),
+      [
+        JSON.stringify({
+          file: ".trellis/spec/design.png",
+          reason: "OMP binary baseline",
+        }),
+        JSON.stringify({
+          file: ".trellis/spec/invalid.bin",
+          reason: "OMP legacy binary",
+        }),
+      ].join("\n"),
+    );
+    fs.writeFileSync(path.join(task, "prd.md"), "# PRD\n");
+
+    const context = loadOmpExtensionInternals().buildTaskContext(
+      root,
+      task,
+      "trellis-implement",
+    );
+
+    expect(context).toContain(".trellis/spec/design.png");
+    expect(context).toContain("OMP binary baseline");
+    expect(context).toContain(".trellis/spec/invalid.bin");
+    expect(context).toContain("OMP legacy binary");
+    expect(context).not.toContain(bodyMarker);
+    expect(context).not.toContain("\u0000");
+    expect(context).not.toContain("=== .trellis/spec/design.png ===");
+  });
+
+  it("documents the no-trellis skip keyword as an explicit OMP coverage gap", () => {
+    const extension = getExtensionTemplate();
+    expect(extension).not.toContain("prompt_injection");
+    expect(extension).not.toContain("skip_keyword");
+    expect(extension).not.toContain("no-trellis");
+    expect(extension).not.toContain("promptHasSkipKeyword");
+  });
+
+  it("honors trusted context roots for manifest paths outside project root", () => {
+    const isWin = process.platform === "win32";
+    // Layout matches channel trusted-root fixtures: external dirs are siblings
+    // of the project root so realpath escapes the cwd jail without trust.
+    const tmpDir = fs.mkdtempSync(path.join(tmpdir(), "trellis-omp-trust-"));
+    const projectRoot = path.join(tmpDir, "project");
+    const internals = loadOmpExtensionInternals();
+    fs.mkdirSync(path.join(projectRoot, ".trellis"), { recursive: true });
+
+    if (!isWin) {
+      const extTasks = path.join(tmpDir, "ext-tasks");
+      const taskDir = path.join(extTasks, "x");
+      fs.mkdirSync(taskDir, { recursive: true });
+      fs.writeFileSync(path.join(taskDir, "prd.md"), "# trusted prd\n");
+      fs.writeFileSync(
+        path.join(taskDir, "implement.jsonl"),
+        JSON.stringify({
+          file: ".trellis/tasks/x/prd.md",
+          reason: "external via tasks symlink",
+        }),
+      );
+      fs.symlinkSync(
+        extTasks,
+        path.join(projectRoot, ".trellis", "tasks"),
+        "dir",
+      );
+
+      // Auto-trust top-level .trellis/tasks symlink.
+      const autoTrusted = internals.renderManifestIndex(
+        projectRoot,
+        path.join(projectRoot, ".trellis", "tasks", "x"),
+        "implement.jsonl",
+      );
+      expect(autoTrusted).toContain("external via tasks symlink");
+      expect(autoTrusted).toMatch(/prd\.md/);
+
+      // Disabled auto-trust refuses the same external realpath.
+      fs.writeFileSync(
+        path.join(projectRoot, ".trellis", "config.yaml"),
+        "channel:\n  auto_trust_trellis_symlinks: false\n",
+      );
+      const refused = internals.renderManifestIndex(
+        projectRoot,
+        path.join(projectRoot, ".trellis", "tasks", "x"),
+        "implement.jsonl",
+      );
+      expect(refused).not.toContain("external via tasks symlink");
+
+      // Explicit allowlist re-admits the external target.
+      fs.writeFileSync(
+        path.join(projectRoot, ".trellis", "config.yaml"),
+        `channel:\n  auto_trust_trellis_symlinks: false\n  trusted_context_dirs:\n    - ${extTasks}\n`,
+      );
+      const allowlisted = internals.renderManifestIndex(
+        projectRoot,
+        path.join(projectRoot, ".trellis", "tasks", "x"),
+        "implement.jsonl",
+      );
+      expect(allowlisted).toContain("external via tasks symlink");
+
+      // Nested planted symlink under a non-symlinked tasks dir stays refused.
+      fs.rmSync(path.join(projectRoot, ".trellis", "tasks"), {
+        recursive: true,
+        force: true,
+      });
+      fs.rmSync(path.join(projectRoot, ".trellis", "config.yaml"), {
+        force: true,
+      });
+      const nestedTask = path.join(projectRoot, ".trellis", "tasks", "nested");
+      fs.mkdirSync(nestedTask, { recursive: true });
+      const evilTarget = path.join(tmpDir, "evil-secret.txt");
+      fs.writeFileSync(evilTarget, "top secret\n");
+      fs.symlinkSync(evilTarget, path.join(nestedTask, "evil.md"), "file");
+      fs.writeFileSync(
+        path.join(nestedTask, "implement.jsonl"),
+        JSON.stringify({
+          file: ".trellis/tasks/nested/evil.md",
+          reason: "nested malicious symlink",
+        }),
+      );
+      const nestedRefused = internals.renderManifestIndex(
+        projectRoot,
+        nestedTask,
+        "implement.jsonl",
+      );
+      expect(nestedRefused).not.toContain("nested malicious symlink");
+
+      // Prefix-match sibling of a trusted root must not slip through.
+      const trustedDir = path.join(tmpDir, "trellis_workspace");
+      const evilSibling = path.join(tmpDir, "trellis_workspace-evil");
+      const localTask = path.join(projectRoot, ".trellis", "tasks", "local");
+      fs.mkdirSync(localTask, { recursive: true });
+      fs.mkdirSync(trustedDir, { recursive: true });
+      fs.mkdirSync(evilSibling, { recursive: true });
+      fs.writeFileSync(path.join(evilSibling, "secret.md"), "should not load\n");
+      fs.symlinkSync(
+        path.join(evilSibling, "secret.md"),
+        path.join(localTask, "looks-local.md"),
+        "file",
+      );
+      fs.writeFileSync(
+        path.join(localTask, "implement.jsonl"),
+        JSON.stringify({
+          file: ".trellis/tasks/local/looks-local.md",
+          reason: "prefix sibling",
+        }),
+      );
+      fs.writeFileSync(
+        path.join(projectRoot, ".trellis", "config.yaml"),
+        `channel:\n  trusted_context_dirs:\n    - ${trustedDir}\n`,
+      );
+      const prefix = internals.renderManifestIndex(
+        projectRoot,
+        localTask,
+        "implement.jsonl",
+      );
+      expect(prefix).not.toContain("prefix sibling");
+    }
+
+    // Absolute / traversal paths remain rejected regardless of trust config.
+    const boundaryTask = path.join(projectRoot, ".trellis", "tasks", "boundary");
+    fs.mkdirSync(boundaryTask, { recursive: true });
+    fs.writeFileSync(
+      path.join(boundaryTask, "implement.jsonl"),
+      [
+        JSON.stringify({ file: "/etc/passwd", reason: "absolute outside" }),
+        JSON.stringify({ file: "../outside.md", reason: "relative escape" }),
+      ].join("\n"),
+    );
+    fs.writeFileSync(path.join(projectRoot, "outside.md"), "should not load\n");
+    fs.writeFileSync(
+      path.join(projectRoot, ".trellis", "config.yaml"),
+      `channel:\n  trusted_context_dirs:\n    - ${path.join(tmpDir, "ext-tasks")}\n`,
+    );
+    const boundary = internals.renderManifestIndex(
+      projectRoot,
+      boundaryTask,
+      "implement.jsonl",
+    );
+    expect(boundary).not.toContain("absolute outside");
+    expect(boundary).not.toContain("relative escape");
+  });
+
   it("enforces OMP artifact, entry, source, and rendered-index limits", () => {
     const root = fs.mkdtempSync(path.join(tmpdir(), "trellis-omp-all-limits-"));
     const task = path.join(root, ".trellis", "tasks", "limits");
@@ -387,7 +584,10 @@ describe("omp templates", () => {
     expect(extension).not.toContain("process.env.TRELLIS_CONTEXT_ID =");
     expect(extension).toContain('buildContextKey("omp", "session", sessionId)');
     expect(extension).toContain("realpathSync");
-    expect(extension).toContain("resolveProjectFile(projectRoot, rawPath)");
+    expect(extension).toContain("resolveProjectFile(projectRoot, rawPath, trustedRoots)");
+    expect(extension).toContain("function resolveTrustedRoots");
+    expect(extension).toContain("trusted_context_dirs");
+    expect(extension).toContain("auto_trust_trellis_symlinks");
     expect(extension).not.toContain("readFileSync(targetPath");
     expect(extension).toContain("if (!key) return null;");
     expect(extension).toContain("return key;");

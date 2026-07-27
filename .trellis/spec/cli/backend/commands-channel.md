@@ -965,14 +965,59 @@ only applies to per-worker supervisor cleanup.
 |---------|-----------|-----------------|
 | Channel / worker name as a path segment (create/rm/run/spawn/…) | `assertSafeName(name, kind)` — `^[A-Za-z0-9._-]+$`, rejects `.`/`..` — called inside `channelDir` (and `workerFile`/`workerLockPath` for the worker segment), the one chokepoint every path helper routes through | throw `"Invalid <kind> name: ..."` before any filesystem call (see [Filesystem Safety](./filesystem-safety.md) §2) |
 | Worker / channel name in protocol prompt | `safeIdentifier(s)` strips `/[\r\n\x00-\x08\x0b-\x1f\x7f]/` | silent strip (still produces a valid string) — defense-in-depth on top of the `assertSafeName` chokepoint above, not a substitute for it |
-| `--file <path>` | `jailedRealpath(path, cwd)` requires `realpath(path).startsWith(realpath(cwd) + sep)` | skip file, stderr warn |
-| `--jsonl <path>` | same jail | skip manifest entry, stderr warn |
+| `--file <path>` / `--jsonl <path>` / agent path containment | `jailedRealpath` / loaders use `isInsideRoot` / `isInsideAnyRoot` against `realpath(cwd)` **or** the trusted-root set from `context-trust.ts` | skip / throw with guidance to add `channel.trusted_context_dirs` |
 | Symlink swap during read | `lstat` BEFORE `stat` to detect symlinks before resolve | treat as not found |
 | `--agent <name>` | `/^[A-Za-z0-9._-]+$/` regex | throw |
-| `--agent` resolved path | `realpath(path).startsWith(realpath(agentsRoot) + sep)` | throw |
+| `--agent` resolved path | realpath must sit under agents root or a trusted root | throw |
 | Frontmatter parse | `Object.create(null)`, reject keys in `["__proto__","prototype","constructor"]` | skip key |
 | Context file per-file size | `MAX_PER_FILE_BYTES = 1_000_000` (1MB) | truncate + stderr warn |
 | Context total size | `WARN_TOTAL_BYTES = 500_000` (500KB) | stderr warn (still loads) |
+
+### Trusted context roots
+
+Owner: `packages/cli/src/commands/channel/context-trust.ts`.
+
+`spawn.ts` calls `resolveTrustedRoots(cwd)` **once** and passes the realpath set
+into `context-loader.ts` and `agent-loader.ts`. Do not re-parse config per file.
+
+Resolution:
+
+1. Always allow `realpath(cwd)`.
+2. Append realpaths of configured `channel.trusted_context_dirs` entries
+   (absolute or cwd-relative). Missing/invalid entries warn and are skipped.
+3. When `channel.auto_trust_trellis_symlinks` is not explicitly `false`, if
+   `.trellis/tasks` or `.trellis/workspace` is itself a **top-level symlink**,
+   append that entry's realpath. Nested attacker-controlled symlinks under a
+   trusted root are still rejected by the containment check on the final
+   candidate realpath.
+
+Containment predicate (separator-safe):
+
+```ts
+real === root || real.startsWith(root + path.sep)
+```
+
+This blocks `/work/ws-evil` matching trusted `/work/ws`.
+
+Config discovery (template comments under existing `channel:`):
+
+```yaml
+channel:
+  # trusted_context_dirs:
+  #   - /work/user/trellis_workspace
+  # auto_trust_trellis_symlinks: false
+```
+
+Nested channel keys are **not** appended by `configSectionsAdded` (that
+mechanism is top-level only and would duplicate `channel:`). Unmodified
+configs pick them up from the template; customized configs add them manually
+using template/spec/manifest notes.
+
+Standalone OMP extension mirrors the same parser and containment semantics.
+Executable coverage: `test/commands/channel-context-trust.test.ts` and OMP
+parity cases in `test/templates/omp.test.ts` (configured roots, auto-trust,
+disabled auto-trust, invalid roots, traversal, outside files, nested malicious
+symlinks, normalization).
 
 ---
 

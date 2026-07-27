@@ -117,11 +117,12 @@ def _parse_yaml_block(
             key, _, value = stripped.partition(":")
             key = key.strip()
             value = _strip_inline_comment(value).strip()
+            was_quoted = len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'")
             value = _unquote(value)
             current_list = None
 
-            if value:
-                # key: value
+            if value or was_quoted:
+                # key: value (an explicit quoted "" is a value, not "no value")
                 target[key] = value
                 i += 1
             else:
@@ -278,6 +279,50 @@ def get_codex_dispatch_mode(repo_root: Path | None = None) -> str:
         file=sys.stderr,
     )
     return "inline"
+
+
+DEFAULT_PROMPT_INJECTION_SKIP_KEYWORD = "no-trellis"
+
+
+def get_prompt_injection_config(repo_root: Path | None = None) -> dict[str, str]:
+    """Return per-turn prompt injection config.
+
+    Reads the ``prompt_injection:`` section of ``.trellis/config.yaml``:
+
+        prompt_injection:
+          skip_keyword: "no-trellis"   # "" disables the escape hatch entirely
+
+    ``skip_keyword`` is the standalone-word, case-insensitive keyword that,
+    when present in the user's prompt, makes the per-turn workflow-state
+    injection emit nothing for that turn. Defaults to ``"no-trellis"``.
+
+    Semantics (must stay identical to the shared Python hook and OpenCode
+    line scanner):
+
+    - Absent section or absent key → default ``"no-trellis"``.
+    - Quoted empty string ``""`` → disable (``""``).
+    - Bare empty (``skip_keyword:`` with no value) → disable (``""``).
+      ``parse_simple_yaml`` surfaces bare empty as ``{}``; treat that as
+      disable rather than falling back to the default.
+    - Other non-string values fall back to the default.
+    """
+    defaults = {"skip_keyword": DEFAULT_PROMPT_INJECTION_SKIP_KEYWORD}
+
+    config = _load_config(repo_root)
+    section = config.get("prompt_injection")
+    if not isinstance(section, dict):
+        return defaults
+
+    result = dict(defaults)
+    if "skip_keyword" not in section:
+        return result
+    raw = section["skip_keyword"]
+    if isinstance(raw, str):
+        result["skip_keyword"] = raw
+    elif raw == {}:
+        # Bare `skip_keyword:` (no value) from parse_simple_yaml.
+        result["skip_keyword"] = ""
+    return result
 
 
 def get_hooks(event: str, repo_root: Path | None = None) -> list[str]:

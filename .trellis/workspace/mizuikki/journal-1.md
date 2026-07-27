@@ -338,3 +338,38 @@ Closed dogfood-update-stale-hash-refresh: code already shipped (content-matching
 ### Next Steps
 
 - None - task complete
+
+
+## Session 10: Selectively sync upstream v0.6.9
+
+**Date**: 2026-07-27
+**Task**: Selectively sync upstream v0.6.9
+**Package**: cli
+**Branch**: `chore/sync-upstream-v0.6.9`
+
+### Summary
+
+Adapted selected upstream v0.6.9 behavior for fork version 1.0.2 while preserving fork-specific bounded-context, release, and repository-topology contracts.
+
+### Main Changes
+
+- Added Snow platform support, prompt skip handling, script QoL, trusted context roots, and journal union merges.
+- Preserved Codex model overrides, routed Kimi research through coder, and retained metadata-only bounded context.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `abe9102b` | (see git log) |
+
+### Testing
+
+- [OK] pnpm lint, pnpm typecheck, pnpm build, pnpm test, and release preflight passed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Review and merge the pull request; keep root dogfood deployment as a separate follow-up.

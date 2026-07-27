@@ -228,6 +228,50 @@ def _read_trellis_config(root: Path) -> dict:
         return {}
 
 
+DEFAULT_PROMPT_INJECTION_SKIP_KEYWORD = "no-trellis"
+
+
+def _resolve_skip_keyword(config: dict) -> str:
+    """Read `prompt_injection.skip_keyword` from parsed .trellis/config.yaml.
+
+    Mirrors `common.config.get_prompt_injection_config()`. Defaults to
+    "no-trellis"; "" disables the escape hatch entirely.
+
+    Absent section/key → default. Quoted empty (`""`) → disable. Bare
+    empty (`skip_keyword:` with no value) also disables: the simple YAML
+    parsers surface that as ``{}`` (or an empty string), never as a useful
+    keyword. Other non-string values fall back to the default.
+    """
+    if isinstance(config, dict):
+        section = config.get("prompt_injection")
+        if isinstance(section, dict):
+            if "skip_keyword" not in section:
+                return DEFAULT_PROMPT_INJECTION_SKIP_KEYWORD
+            raw = section["skip_keyword"]
+            if isinstance(raw, str):
+                return raw
+            # Bare `skip_keyword:` (no value) becomes {} in parse_simple_yaml.
+            if raw == {}:
+                return ""
+    return DEFAULT_PROMPT_INJECTION_SKIP_KEYWORD
+
+
+def prompt_has_skip_keyword(prompt: str, keyword: str) -> bool:
+    """Case-insensitive, standalone-word match of `keyword` in `prompt`.
+
+    Word characters are the explicit ASCII class ``[A-Za-z0-9_]`` plus
+    hyphen, identical to OpenCode's matcher. Non-ASCII (e.g. CJK) is a
+    boundary, so ``中文no-trellis`` / ``no-trellis中文`` match. Hyphen still
+    glues tokens: ``no-trellisx`` / ``foo-no-trellis`` do not match.
+    Empty keyword never matches (disables the escape hatch).
+    """
+    if not keyword or not isinstance(prompt, str):
+        return False
+    # ASCII-identical word class shared with OpenCode (not Python ``\w``).
+    pattern = r"(?<![A-Za-z0-9_-])" + re.escape(keyword) + r"(?![A-Za-z0-9_-])"
+    return re.search(pattern, prompt, re.IGNORECASE) is not None
+
+
 def _resolve_codex_dispatch_mode(config: dict) -> str:
     """Normalize `codex.dispatch_mode` from .trellis/config.yaml to "auto" or "inline".
 
@@ -375,9 +419,12 @@ def main() -> int:
     if root is None:
         return 0  # not a Trellis project
 
+    config = _read_trellis_config(root)
+    if prompt_has_skip_keyword(data.get("prompt", ""), _resolve_skip_keyword(config)):
+        return 0  # user opted out of the per-turn breadcrumb for this turn
+
     templates = load_breadcrumbs(root)
     platform = _detect_platform(data)
-    config = _read_trellis_config(root)
     task = get_active_task(root, data)
     if task is None:
         # No active task — still emit a breadcrumb nudging AI toward

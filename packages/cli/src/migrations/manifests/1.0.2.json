@@ -1,0 +1,16 @@
+{
+  "version": "1.0.2",
+  "description": "Selective upstream v0.6.9 adaptation: Snow platform, per-turn no-trellis skip, Python script QoL, Codex model-key durability, Kimi research via coder, channel trusted roots, and journal merge=union — without restoring eager context inlining.",
+  "breaking": false,
+  "recommendMigrate": false,
+  "changelog": "**Enhancements:**\n- feat(cli): add Snow CLI as a class-1 Trellis platform — `trellis init --snow`; generated under `.snow/` with metadata-only bounded context and verified progress-reporting contracts\n- feat(hooks): `no-trellis` keyword mutes per-turn `<workflow-state>` injection for that turn only via `prompt_injection.skip_keyword` (shared Python inject-workflow-state consumers and OpenCode; explicit gaps: Pi, OMP, Snow)\n- feat(codex): user-set top-level `model` / `model_reasoning_effort` in `.codex/agents/trellis-*.toml` survive `trellis update` regeneration; fresh templates ship commented model hints\n- feat(channel): `channel.trusted_context_dirs` plus narrow auto-trust of top-level `.trellis/tasks` / `.trellis/workspace` symlinks for context loading (CLI + OMP mirror)\n- feat(scripts): `add_session.py` repeatable `--change` / `--test` / `--next-step` with empty-section omission; `task.py list` parent/child orphan/cycle-safe rendering; `task.py create --meta` and `task.py set-meta`\n- feat(workspace): root `.gitattributes` ships `.trellis/workspace/*/journal-*.md merge=union`; `index.md` keeps normal three-way merge behavior\n\n**Bug Fixes:**\n- fix(kimi): research dispatch routes through the writable built-in `coder` sub-agent so task-local findings persist (no research→`explore` guidance)",
+  "migrations": [],
+  "configSectionsAdded": [
+    {
+      "file": ".trellis/config.yaml",
+      "sentinel": "prompt_injection:",
+      "sectionHeading": "Per-turn prompt injection"
+    }
+  ],
+  "notes": "Non-breaking fork release. `trellis update` appends the top-level commented `prompt_injection:` block when absent. Nested `channel.trusted_context_dirs` / `auto_trust_trellis_symlinks` live under the existing `channel:` section — unmodified configs receive them from the template; customized configs must add those nested keys manually (do not append a second top-level `channel:` section). Fork keeps metadata-only referenced sources (no upstream `context_injection`). No upstream `0.6.9.json`."
+}

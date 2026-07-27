@@ -3,12 +3,16 @@ import {
   clearManifestCache,
   getAllMigrations,
   getAllMigrationVersions,
+  getConfigSectionsAddedBetween,
   getMigrationMetadata,
   getMigrationsForVersion,
   getMigrationSummary,
   hasPendingMigrations,
 } from "../../src/migrations/index.js";
 import { compareVersions } from "../../src/utils/compare-versions.js";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 // Clear manifest cache before each test to ensure clean state
 afterEach(() => {
@@ -232,5 +236,104 @@ describe("clearManifestCache", () => {
     clearManifestCache();
     const v2 = getAllMigrationVersions();
     expect(v1).toEqual(v2);
+  });
+});
+
+// =============================================================================
+// Fork 1.0.2 — prompt_injection discovery (no file migrations, no 0.6.9)
+// =============================================================================
+
+describe("fork 1.0.2 migration manifest", () => {
+  // test file lives at packages/cli/test/migrations/ → climb to packages/cli/
+  const packageRoot = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../..",
+  );
+  const manifestsDir = path.join(
+    packageRoot,
+    "src",
+    "migrations",
+    "manifests",
+  );
+
+  it("includes 1.0.2 and orders it after 1.0.1", () => {
+    const versions = getAllMigrationVersions();
+    expect(versions).toContain("1.0.1");
+    expect(versions).toContain("1.0.2");
+    expect(compareVersions("1.0.1", "1.0.2")).toBeLessThan(0);
+    expect(versions.indexOf("1.0.1")).toBeLessThan(versions.indexOf("1.0.2"));
+  });
+
+  it("declares non-breaking prompt_injection configSectionsAdded with no file migrations", () => {
+    const manifestPath = path.join(manifestsDir, "1.0.2.json");
+    expect(fs.existsSync(manifestPath)).toBe(true);
+    expect(fs.existsSync(path.join(manifestsDir, "0.6.9.json"))).toBe(false);
+
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as {
+      version: string;
+      breaking: boolean;
+      recommendMigrate: boolean;
+      migrations: unknown[];
+      configSectionsAdded?: {
+        file: string;
+        sentinel: string;
+        sectionHeading: string;
+      }[];
+      notes?: string;
+    };
+
+    expect(manifest.version).toBe("1.0.2");
+    expect(manifest.breaking).toBe(false);
+    expect(manifest.recommendMigrate).toBe(false);
+    expect(manifest.migrations).toEqual([]);
+    expect(manifest.configSectionsAdded).toEqual([
+      {
+        file: ".trellis/config.yaml",
+        sentinel: "prompt_injection:",
+        sectionHeading: "Per-turn prompt injection",
+      },
+    ]);
+    expect(manifest.notes).toMatch(/trusted_context_dirs/);
+    expect(manifest.notes).toMatch(/auto_trust_trellis_symlinks/);
+    expect(manifest.notes).toMatch(/manual/i);
+  });
+
+  it("surfaces prompt_injection only when crossing into 1.0.2", () => {
+    expect(getConfigSectionsAddedBetween("1.0.1", "1.0.1")).toEqual([]);
+    expect(getConfigSectionsAddedBetween("1.0.2", "1.0.2")).toEqual([]);
+
+    const from101 = getConfigSectionsAddedBetween("1.0.1", "1.0.2");
+    expect(from101).toEqual([
+      {
+        file: ".trellis/config.yaml",
+        sentinel: "prompt_injection:",
+        sectionHeading: "Per-turn prompt injection",
+      },
+    ]);
+
+    // Same sentinel must not be collected twice when the range already
+    // includes 1.0.2 as the exclusive lower bound is after 1.0.1.
+    const fromEarlier = getConfigSectionsAddedBetween("1.0.0", "1.0.2");
+    const promptEntries = fromEarlier.filter(
+      (e) => e.sentinel === "prompt_injection:",
+    );
+    expect(promptEntries).toHaveLength(1);
+  });
+
+  it("bundled config.yaml heading matches the 1.0.2 sectionHeading", () => {
+    const tmplPath = path.join(
+      packageRoot,
+      "src",
+      "templates",
+      "trellis",
+      "config.yaml",
+    );
+    const tmpl = fs.readFileSync(tmplPath, "utf-8");
+    expect(tmpl).toContain("# Per-turn prompt injection");
+    expect(tmpl).toContain("prompt_injection:");
+    expect(tmpl).toContain("skip_keyword");
+    // Nested channel keys remain under channel:, not a second top-level block.
+    expect(tmpl).toContain("trusted_context_dirs:");
+    expect(tmpl).toContain("auto_trust_trellis_symlinks:");
   });
 });

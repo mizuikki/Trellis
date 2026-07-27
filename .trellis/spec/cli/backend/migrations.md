@@ -13,6 +13,10 @@ src/migrations/
 
 ## 添加新版本迁移
 
+Fork releases use fork compatibility versions (`1.0.x`), not upstream tag
+numbers. Selective upstream imports that need consumer discovery are re-authored
+under the next fork manifest (see `release-process.md` and `UPSTREAM_SYNC.md`).
+
 创建 `src/migrations/manifests/{version}.json`：
 
 ```json
@@ -159,6 +163,32 @@ src/migrations/
 **为什么不直接覆盖 config.yaml**：用户基本都改过 `session_commit_message` / `packages` 等字段，hash 不匹配，常规 file-write 流程会触发 `y/n/d` 询问 —— `y` 丢自定义，`n` 拿不到新 section。`configSectionsAdded` 走 sentinel-gated 追加路径，绕过这个二选一。
 
 **未来加新 section**：在对应版本 manifest 加一条 entry 即可，`update.ts` 不需要改。`packages/cli/src/templates/trellis/config.yaml` 模板里加对应 `#---` 分隔块和 section 内容，`trellis init` 走默认写入路径自然会拿到新 section。
+
+### Fork `1.0.2` — `prompt_injection` discovery
+
+Non-breaking fork manifest `packages/cli/src/migrations/manifests/1.0.2.json`:
+
+- No file migration actions.
+- No upstream `0.6.9.json`.
+- `configSectionsAdded` appends the top-level commented `prompt_injection`
+  section when sentinel `prompt_injection:` is absent:
+
+```json
+{
+  "configSectionsAdded": [
+    {
+      "file": ".trellis/config.yaml",
+      "sentinel": "prompt_injection:",
+      "sectionHeading": "Per-turn prompt injection"
+    }
+  ]
+}
+```
+
+Nested `channel.trusted_context_dirs` / `auto_trust_trellis_symlinks` stay under
+the existing `channel:` section. Do **not** misuse `configSectionsAdded` to
+append a second top-level `channel:` block for customized consumer configs;
+document manual discovery in template comments, specs, and manifest notes.
 
 ## 受保护路径
 

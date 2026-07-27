@@ -1489,6 +1489,11 @@ Both were fixed by deleting the custom reader and routing through
 
 ### Pattern: typed accessor on top of `_load_config`
 
+`prompt_injection.skip_keyword` follows the same pattern via
+`get_prompt_injection_config()` — default `"no-trellis"`, empty string disables
+the hatch, non-string falls back to default. See
+`workflow-state-contract.md` "Per-turn `no-trellis` escape hatch".
+
 ```python
 # common/config.py
 DEFAULT_SESSION_AUTO_COMMIT = True
@@ -1622,6 +1627,7 @@ When adding a new accessor in `common/config.py`:
 | `resolve_package(task_pkg, repo_root)` | `str \| None` | Resolve package: task → default → None |
 | `get_spec_scope(repo_root)` | `str \| list \| None` | The `session.spec_scope` config value |
 | `get_hooks(event, repo_root)` | `list[str]` | Hook commands for lifecycle event |
+| `get_prompt_injection_config(repo_root)` | `dict[str, str]` | Per-turn breadcrumb skip config; key `skip_keyword` (default `"no-trellis"`) |
 
 ### Config.yaml Schema
 
@@ -1776,11 +1782,20 @@ Examples:
     create_parser = subparsers.add_parser("create", help="Create new task")
     create_parser.add_argument("title", help="Task title")
     create_parser.add_argument("--slug", help="URL-friendly name")
+    create_parser.add_argument(
+        "--meta", action="append", help="Task metadata key=value (repeatable)"
+    )
 
     # list command
     list_parser = subparsers.add_parser("list", help="List tasks")
     list_parser.add_argument("--mine", "-m", action="store_true")
     list_parser.add_argument("--status", "-s", choices=["planning", "in_progress", "review", "completed"])
+
+    # set-meta command
+    set_meta = subparsers.add_parser("set-meta", help="Set/overwrite a task metadata key")
+    set_meta.add_argument("dir", help="Task directory")
+    set_meta.add_argument("key", help="Metadata key")
+    set_meta.add_argument("value", help="Metadata value")
 
     args = parser.parse_args()
 
@@ -1790,6 +1805,66 @@ Examples:
         return cmd_list(args)
 
     return 0
+```
+
+### Session structured flags (`add_session.py`)
+
+Repeatable content flags (empty sections omitted; no placeholder bullets):
+
+```bash
+python3 add_session.py --title "Title" \
+  --change "Did X" --change "Did Y" \
+  --test "Ran unit tests" \
+  --next-step "Open PR"
+```
+
+| Flag | Section | Empty behavior |
+| --- | --- | --- |
+| `--change` (append) | Main Changes | Section omitted when no bullets and no freeform stdin body |
+| `--test` (append) | Testing | Section omitted when empty |
+| `--next-step` (append) | Next Steps | Section omitted when empty |
+
+Legacy freeform stdin / positional content still fills Main Changes when no
+`--change` bullets are supplied. Live `.trellis/scripts/add_session.py` and
+`packages/cli/src/templates/trellis/scripts/add_session.py` must stay
+byte-identical after changes.
+
+`warn_if_parallel_worktree()` emits a non-blocking stderr note only when the
+process is inside a linked git worktree, the current invocation did not pass
+`--no-commit`, **and** `session_auto_commit` is enabled — pointing operators
+at the journal/index merge contract in `directory-structure.md`.
+
+### Task list tree safety (`task.py list`)
+
+- Top-level rows: tasks with no parent, plus orphans whose recorded parent is
+  not in the active set (flat fallback so dangling parents do not hide work).
+- Child walk: skip already-seen names so cyclic `children` graphs cannot
+  recurse forever.
+- JSON mode remains a flat list with `parent` / `children` fields.
+
+### Task metadata
+
+- `create --meta key=value` (repeatable) parses via `_parse_meta_pairs`; first
+  malformed pair (missing `=` or empty key) fails before any directory is
+  created.
+- `set-meta <task> <key> <value>` overwrites one key in `task.json.meta`.
+- Values are plain strings; no nesting or type coercion.
+- Shape ownership: Core `schema.ts` validates `meta`; Python owns CLI behavior
+  (see `trellis-core-sdk.md`).
+
+### Live / template twin parity
+
+Required script twins must remain byte-identical after Accept/adapt script
+changes (canonical templates own the content; live copies are synchronized as
+part of the task, not as dogfood deployment):
+
+```bash
+cmp .trellis/scripts/add_session.py packages/cli/src/templates/trellis/scripts/add_session.py
+cmp .trellis/scripts/task.py packages/cli/src/templates/trellis/scripts/task.py
+cmp .trellis/scripts/common/active_task.py packages/cli/src/templates/trellis/scripts/common/active_task.py
+cmp .trellis/scripts/common/task_store.py packages/cli/src/templates/trellis/scripts/common/task_store.py
+cmp .trellis/scripts/common/config.py packages/cli/src/templates/trellis/scripts/common/config.py
+cmp .trellis/scripts/common/trellis_config.py packages/cli/src/templates/trellis/scripts/common/trellis_config.py
 ```
 
 ---

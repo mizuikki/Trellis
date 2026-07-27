@@ -213,6 +213,11 @@ describe("resolveCliFlag", () => {
     expect(resolveCliFlag("unknown")).toBeUndefined();
   });
 
+  it("does not resolve Snow CLI aliases as canonical registry flags", () => {
+    expect(resolveCliFlag("snocli")).toBeUndefined();
+    expect(resolveCliFlag("snow-cli")).toBeUndefined();
+  });
+
   it("returns undefined for empty string", () => {
     expect(resolveCliFlag("")).toBeUndefined();
   });

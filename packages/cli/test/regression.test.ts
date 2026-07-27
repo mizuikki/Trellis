@@ -5840,6 +5840,20 @@ describe("regression: platform additions (beta.9, beta.13, beta.16)", () => {
     expect(AI_TOOLS.pi.templateContext.hasHooks).toBe(true);
   });
 
+  it("[snow] Snow CLI platform is registered with class-1 hook support", () => {
+    expect(AI_TOOLS).toHaveProperty("snow");
+    expect(AI_TOOLS.snow.name).toBe("Snow CLI");
+    expect(AI_TOOLS.snow.configDir).toBe(".snow/skills");
+    expect(AI_TOOLS.snow.cliFlag).toBe("snow");
+    expect(AI_TOOLS.snow.hasPythonHooks).toBe(true);
+    expect(AI_TOOLS.snow.templateContext.agentCapable).toBe(true);
+    expect(AI_TOOLS.snow.templateContext.hasHooks).toBe(true);
+    expect(AI_TOOLS.snow.extraManagedPaths).toContain(".snow/hooks");
+    expect(AI_TOOLS.snow.extraManagedPaths).toContain(".snow/agents");
+    expect(AI_TOOLS.snow.extraManagedPaths).toContain(".snow/commands");
+    expect(AI_TOOLS.snow.extraManagedPaths).toContain(".snow/SNOW.md");
+  });
+
   it("[zcode] ZCode platform is registered with hook support", () => {
     // ZCode 3.x ships a workspace hook config (.zcode/config.json,
     // SessionStart + UserPromptSubmit + PreToolUse) reusing the shared Python

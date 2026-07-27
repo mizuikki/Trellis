@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { fileURLToPath } from "node:url";
 import {
   getConfiguredPlatforms,
   configurePlatform,
@@ -38,6 +39,9 @@ import {
   resolveSkills,
   wrapWithCommandFrontmatter,
   replacePythonCommandLiterals,
+  setResolvedPythonCommand,
+  resetResolvedPythonCommand,
+  getPythonCommandForPlatform,
 } from "../../src/configurators/shared.js";
 
 const BUNDLED_SKILL_NAMES = [
@@ -222,6 +226,7 @@ describe("configurePlatform", () => {
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
     setWriteMode("ask");
+    resetResolvedPythonCommand();
   });
 
   it("configurePlatform('claude-code') creates .claude directory", async () => {
@@ -798,6 +803,354 @@ describe("configurePlatform", () => {
       expect(fs.readFileSync(diskPath, "utf-8"), `${filePath} bytes`).toBe(
         content,
       );
+    }
+  });
+
+  it("configurePlatform('snow') writes class-1 inject hooks, skills, commands, and agents", async () => {
+    await configurePlatform("snow", tmpDir);
+
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "skills", "trellis-check", "SKILL.md"),
+      ),
+    ).toBe(true);
+    // hasHooks=true → trellis-start is filtered out (session inject replaces it)
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "skills", "trellis-start", "SKILL.md"),
+      ),
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "commands", "trellis-start.json"),
+      ),
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "commands", "trellis-continue.json"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "commands", "trellis-finish-work.json"),
+      ),
+    ).toBe(true);
+
+    const continueCmd = JSON.parse(
+      fs.readFileSync(
+        path.join(tmpDir, ".snow", "commands", "trellis-continue.json"),
+        "utf-8",
+      ),
+    ) as { type: string; command: string; location: string };
+    expect(continueCmd.type).toBe("prompt");
+    expect(continueCmd.location).toBe("project");
+    expect(continueCmd.command).toContain(".trellis");
+
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".snow", "agents", "trellis-check.md")),
+    ).toBe(true);
+    const researchAgentPath = path.join(
+      tmpDir,
+      ".snow",
+      "agents",
+      "trellis-research.md",
+    );
+    expect(fs.existsSync(researchAgentPath)).toBe(true);
+    // class-1: neither research nor implement ships class-2 pull prelude
+    expect(fs.readFileSync(researchAgentPath, "utf-8")).not.toContain(
+      "Load Trellis Context First",
+    );
+    expect(
+      fs.readFileSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+        "utf-8",
+      ),
+    ).not.toContain("Load Trellis Context First");
+    expect(
+      fs.readFileSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+        "utf-8",
+      ),
+    ).toContain("filesystem-read");
+    expect(
+      fs.readFileSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+        "utf-8",
+      ),
+    ).toContain("beforeSubAgentStart");
+
+    // Only Trellis-managed `.snow/skills` counts as configured. Native Snow
+    // projects can legitimately contain settings, commands, or agents.
+    const emptyDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "trellis-snow-det-"),
+    );
+    try {
+      fs.mkdirSync(path.join(emptyDir, ".snow"), { recursive: true });
+      fs.writeFileSync(path.join(emptyDir, ".snow", "settings.json"), "{}");
+      expect(getConfiguredPlatforms(emptyDir).has("snow")).toBe(false);
+      fs.mkdirSync(path.join(emptyDir, ".snow", "commands"), {
+        recursive: true,
+      });
+      expect(getConfiguredPlatforms(emptyDir).has("snow")).toBe(false);
+      fs.mkdirSync(path.join(emptyDir, ".snow", "agents"), { recursive: true });
+      expect(getConfiguredPlatforms(emptyDir).has("snow")).toBe(false);
+      fs.mkdirSync(path.join(emptyDir, ".snow", "skills"), { recursive: true });
+      expect(getConfiguredPlatforms(emptyDir).has("snow")).toBe(true);
+    } finally {
+      fs.rmSync(emptyDir, { recursive: true, force: true });
+    }
+
+    const templates = collectPlatformTemplates("snow");
+    expect(templates?.has(".snow/commands/trellis-start.json")).toBe(false);
+    expect(templates?.has(".snow/skills/trellis-start/SKILL.md")).toBe(false);
+    expect(templates?.has(".snow/commands/trellis-continue.json")).toBe(true);
+    expect(templates?.has(".snow/agents/trellis-implement.md")).toBe(true);
+    expect(templates?.has(".snow/agents/trellis-research.md")).toBe(true);
+    expect(templates?.has(".snow/sub-agents.trellis.json")).toBe(false);
+    expect(templates?.has(".snow/hooks/onSessionStart.json")).toBe(true);
+    expect(templates?.has(".snow/hooks/onUserMessage.json")).toBe(true);
+    expect(templates?.has(".snow/hooks/beforeSubAgentStart.json")).toBe(true);
+    expect(templates?.has(".snow/hooks/write-trellis-context.py")).toBe(true);
+    expect(templates?.has(".snow/SNOW.md")).toBe(true);
+
+    const sessionHook = fs.readFileSync(
+      path.join(tmpDir, ".snow", "hooks", "onSessionStart.json"),
+      "utf-8",
+    );
+    const userHook = fs.readFileSync(
+      path.join(tmpDir, ".snow", "hooks", "onUserMessage.json"),
+      "utf-8",
+    );
+    const subHook = fs.readFileSync(
+      path.join(tmpDir, ".snow", "hooks", "beforeSubAgentStart.json"),
+      "utf-8",
+    );
+    expect(sessionHook).toContain("write-trellis-context.py session");
+    expect(userHook).toContain("write-trellis-context.py user");
+    expect(subHook).toContain("write-trellis-context.py subagent");
+
+    const hookPy = fs.readFileSync(
+      path.join(tmpDir, ".snow", "hooks", "write-trellis-context.py"),
+      "utf-8",
+    );
+    expect(hookPy).toContain("TRELLIS_SNOW_HOOK_MODE");
+    expect(hookPy).toContain("agentKind");
+    expect(hookPy).toContain("implement.jsonl");
+    expect(hookPy).toContain("COMPACT_MAX_BYTES");
+    expect(hookPy).toContain("SNOW_CWD");
+    expect(hookPy).toContain("sessionId");
+    // CodeRabbit hardening: short child timeout, session isolation, UTF-8 bytes, full log preserve
+    expect(hookPy).toContain("timeout=5");
+    expect(hookPy).not.toContain("timeout=15");
+    expect(hookPy).toContain("_current_session_ids");
+    expect(hookPy).toContain("never pick by mtime");
+    // Session runtime resolution must not fall back to mtime ranking.
+    // Metadata indexes may still report st_mtime_ns as a revision field.
+    expect(hookPy).not.toMatch(/sorted\(.*st_mtime|max\(.*st_mtime|st_mtime\s*\)/);
+    expect(hookPy).toContain('encoded = text.encode("utf-8")');
+    expect(hookPy).toContain("full_context = build_context");
+    // Fork metadata-only contract for referenced manifest sources
+    expect(hookPy).toContain("_jsonl_metadata_index");
+    expect(hookPy).toContain("candidate context index");
+    expect(hookPy).toContain("MAX_MANIFEST_INDEX_BYTES");
+    // R-003: task artifacts use UTF-8-byte-bounded reads with path-bearing notices
+    expect(hookPy).toContain("_read_bounded_artifact");
+    expect(hookPy).toContain("MAX_TASK_ARTIFACT_BYTES");
+    expect(hookPy).toContain("Truncated");
+    expect(hookPy).toContain("load the remainder on demand");
+
+    const snowGuide = fs.readFileSync(
+      path.join(tmpDir, ".snow", "SNOW.md"),
+      "utf-8",
+    );
+    expect(snowGuide).toContain("Do not use legacy sub-agent JSON merge files");
+    expect(snowGuide).toContain("class-1 hook inject");
+    expect(snowGuide).toContain("trellis init --snocli");
+    expect(snowGuide.toLowerCase()).not.toContain("snow-cli");
+    expect(snowGuide).not.toContain("sub-agents.trellis.json");
+    expect(snowGuide).toContain("Session identity");
+    expect(snowGuide).toContain("SNOW_SESSION_ID");
+    expect(snowGuide).toContain("TRELLIS_CONTEXT_ID");
+
+    const implementAgent = fs.readFileSync(
+      path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+      "utf-8",
+    );
+    expect(implementAgent.toLowerCase()).not.toContain("snocli");
+    expect(implementAgent.toLowerCase()).not.toContain("snow-cli");
+    expect(implementAgent).toContain("auto-loaded from");
+    // class-1: no class-2 pull-based prelude text
+    expect(implementAgent).not.toContain(
+      "This platform does NOT auto-inject task context via hook",
+    );
+    expect(implementAgent).toContain("no class-2 pull prelude");
+    expect(implementAgent).toContain("filesystem-read");
+    expect(implementAgent).toContain("terminal-execute");
+    // Fork verified-progress / single-writer contract
+    expect(implementAgent).toContain("Progress Reporting");
+    expect(implementAgent).toContain("stable ID");
+    expect(implementAgent).toContain("verification evidence");
+    expect(implementAgent).toContain(
+      "Do not edit execution checkboxes in `implement.md`",
+    );
+    expect(implementAgent).toContain(
+      "The supervising main session is the only checklist writer",
+    );
+
+    const checkAgent = fs.readFileSync(
+      path.join(tmpDir, ".snow", "agents", "trellis-check.md"),
+      "utf-8",
+    );
+    expect(checkAgent).toContain("Progress Audit");
+    expect(checkAgent).toContain("verification evidence");
+    expect(checkAgent).toContain("Do not edit execution checkboxes");
+
+    expect(
+      fs.existsSync(path.join(tmpDir, ".snow", "sub-agents.trellis.json")),
+    ).toBe(false);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".snow", "hooks", "onSessionStart.json")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "hooks", "beforeSubAgentStart.json"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "hooks", "write-trellis-context.py"),
+      ),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".snow", "SNOW.md"))).toBe(true);
+    expect(
+      fs.readFileSync(path.join(tmpDir, ".snow", "SNOW.md"), "utf-8"),
+    ).toContain("class-1");
+
+    expect(AI_TOOLS.snow.templateContext.hasHooks).toBe(true);
+    expect(AI_TOOLS.snow.hasPythonHooks).toBe(true);
+    expect(AI_TOOLS.snow.extraManagedPaths ?? []).not.toContain(
+      ".snow/sub-agents.trellis.json",
+    );
+
+    // R-004: hook JSON templates use {{PYTHON_CMD}}; installed commands match
+    // the resolved Python binary (no bare `python` / unresolved placeholders).
+    const expectedPy = getPythonCommandForPlatform();
+    for (const hookName of [
+      "onSessionStart.json",
+      "onUserMessage.json",
+      "beforeSubAgentStart.json",
+    ]) {
+      const raw = fs.readFileSync(
+        path.join(tmpDir, ".snow", "hooks", hookName),
+        "utf-8",
+      );
+      expect(raw, hookName).not.toContain("{{PYTHON_CMD}}");
+      expect(raw, hookName).toContain(
+        `${expectedPy} -X utf8 .snow/hooks/write-trellis-context.py`,
+      );
+    }
+    // Source templates must keep the placeholder, not a hardcoded bare command.
+    const sessionTemplate = fs.readFileSync(
+      path.join(
+        path.dirname(fileURLToPath(import.meta.url)),
+        "..",
+        "..",
+        "src",
+        "templates",
+        "snow",
+        "hooks",
+        "onSessionStart.json",
+      ),
+      "utf-8",
+    );
+    expect(sessionTemplate).toContain("{{PYTHON_CMD}}");
+    expect(sessionTemplate).not.toMatch(/"command":\s*"python -X utf8/);
+
+    // R-011: Snow is an explicit no-trellis host gap — pinned hooks/plugins
+    // must not wire skip-keyword interception.
+    expect(hookPy).not.toMatch(/no-trellis|skip_keyword|prompt_injection/);
+    expect(hookPy).not.toContain("prompt_has_skip_keyword");
+    for (const hookName of [
+      "onSessionStart.json",
+      "onUserMessage.json",
+      "beforeSubAgentStart.json",
+    ]) {
+      const raw = fs.readFileSync(
+        path.join(tmpDir, ".snow", "hooks", hookName),
+        "utf-8",
+      );
+      expect(raw.toLowerCase()).not.toContain("no-trellis");
+      expect(raw).not.toContain("skip_keyword");
+    }
+    // Operator guide may document the gap, but must not claim a working skip.
+    expect(snowGuide.toLowerCase()).not.toMatch(
+      /skip (the |per-turn )?workflow[- ]state|no-trellis escape/,
+    );
+  });
+
+  it("configurePlatform('snow') keeps collect/configure parity when Python is bare python", async () => {
+    // R-002: agents + static hooks must match when the resolved command is
+    // bare `python` (not only the default python3 path).
+    setResolvedPythonCommand("python");
+    expect(getPythonCommandForPlatform()).toBe("python");
+
+    const platformDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "trellis-snow-python-parity-"),
+    );
+    try {
+      await configurePlatform("snow", platformDir);
+      const templates = collectPlatformTemplates("snow");
+      expect(templates).toBeInstanceOf(Map);
+      if (!templates) {
+        throw new Error("snow templates missing");
+      }
+
+      // Every collected path must equal on-disk configure bytes.
+      for (const [relativePath, expectedContent] of templates) {
+        const targetPath = path.join(platformDir, ...relativePath.split("/"));
+        expect(
+          fs.existsSync(targetPath),
+          `snow should write ${relativePath}`,
+        ).toBe(true);
+        expect(
+          readConfiguredFile(platformDir, relativePath),
+          `${relativePath} configure/collect parity under python`,
+        ).toBe(expectedContent);
+      }
+
+      // Explicit agent + hook command assertions for the bare-python path.
+      const research = readConfiguredFile(
+        platformDir,
+        ".snow/agents/trellis-research.md",
+      );
+      expect(research).toContain(
+        "`python ./.trellis/scripts/task.py current --source`",
+      );
+      expect(research).not.toContain("`python3 ./.trellis/scripts/task.py");
+      expect(templates.get(".snow/agents/trellis-research.md")).toBe(research);
+
+      for (const hookName of [
+        "onSessionStart.json",
+        "onUserMessage.json",
+        "beforeSubAgentStart.json",
+      ]) {
+        const rel = `.snow/hooks/${hookName}`;
+        const disk = readConfiguredFile(platformDir, rel);
+        expect(disk).toContain(
+          "python -X utf8 .snow/hooks/write-trellis-context.py",
+        );
+        expect(disk).not.toContain("{{PYTHON_CMD}}");
+        expect(disk).not.toContain("python3 -X utf8");
+        expect(templates.get(rel)).toBe(disk);
+      }
+    } finally {
+      fs.rmSync(platformDir, { recursive: true, force: true });
+      resetResolvedPythonCommand();
     }
   });
 
