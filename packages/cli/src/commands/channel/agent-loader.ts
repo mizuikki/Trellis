@@ -21,6 +21,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { isInsideAnyRoot, isInsideRoot } from "./context-trust.js";
+
 export interface AgentDefinition {
   name: string;
   description?: string;
@@ -36,7 +38,11 @@ const FRONTMATTER_FENCE = /^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/;
 
 const SAFE_AGENT_NAME = /^[A-Za-z0-9._-]+$/;
 
-export function findAgentFile(name: string, cwd: string): string | null {
+export function findAgentFile(
+  name: string,
+  cwd: string,
+  trustedRoots: string[] = [],
+): string | null {
   // Reject path-traversal attempts (`..`, `/`, etc.) — agent names must be
   // a single safe identifier. Without this, `--agent ../../etc/passwd`
   // would read arbitrary host files into the worker system prompt.
@@ -45,15 +51,24 @@ export function findAgentFile(name: string, cwd: string): string | null {
       `Agent name '${name}' is not allowed (must match ${SAFE_AGENT_NAME.source})`,
     );
   }
-  const agentsRoot = path.resolve(cwd, ".trellis", "agents");
+  // Normalize the project root before building agentsRoot, matching the cwd
+  // jail in context-loader. Do not realpath agentsRoot itself: an
+  // attacker-controlled `.trellis/agents` symlink must still require an
+  // explicit trusted root.
+  const cwdReal = fs.realpathSync(cwd);
+  const agentsRoot = path.resolve(cwdReal, ".trellis", "agents");
   const candidates = [
     path.join(agentsRoot, `${name}.md`),
     path.join(agentsRoot, name, "AGENT.md"),
   ];
   for (const p of candidates) {
-    // Defense in depth: confirm the resolved path stays under agentsRoot.
+    // Defense in depth: confirm the resolved path stays under agentsRoot,
+    // or one of the trusted roots (see context-trust.ts) — accommodates
+    // `.trellis/agents` reached through a trusted `.trellis` symlink.
     const real = fs.existsSync(p) ? fs.realpathSync(p) : p;
-    if (real !== agentsRoot && !real.startsWith(agentsRoot + path.sep)) {
+    const inAgentsRoot = isInsideRoot(real, agentsRoot);
+    const inTrustedRoot = isInsideAnyRoot(real, trustedRoots);
+    if (!inAgentsRoot && !inTrustedRoot) {
       continue;
     }
     if (fs.existsSync(p)) return p;
@@ -64,8 +79,9 @@ export function findAgentFile(name: string, cwd: string): string | null {
 export function loadAgent(
   name: string,
   cwd: string = process.cwd(),
+  trustedRoots: string[] = [],
 ): AgentDefinition {
-  const file = findAgentFile(name, cwd);
+  const file = findAgentFile(name, cwd, trustedRoots);
   if (!file) {
     throw new Error(
       `Agent '${name}' not found. Looked in:\n  ${[

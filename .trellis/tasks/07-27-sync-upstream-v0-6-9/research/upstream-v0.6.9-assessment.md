@@ -68,6 +68,28 @@ These four values are exhaustive and match PRD R1.
 
 ## Repository Churn Excluded
 
+Non-functional upstream-only commits covered by this excluded group
+(14 of the 33 `HEAD..v0.6.9` commits):
+
+| SHA | Subject |
+| --- | --- |
+| `12f9a3db` | chore(task): archive 07-24-journal-merge-union |
+| `2d96142d` | chore: record journal |
+| `95fab3e4` | chore(task): archive 07-23-channel-trusted-context-dirs |
+| `88b20f90` | chore: refresh WeChat 十群 QR (valid until 2026-07-30) (#463) |
+| `dfcb9262` | chore: record journal |
+| `e04babf5` | chore(task): archive 07-22-script-qol-batch |
+| `5d14195d` | chore: record journal |
+| `9fa034f2` | chore(task): archive 07-22-no-trellis-skip |
+| `63684b5f` | chore(task): archive 06-18-channel-driven-workflow-ux-bugs |
+| `7a7bebe1` | chore(task): archive 06-18-brainstorm-prd-dedup |
+| `d31772fc` | chore(task): archive 06-24-issue-292-jsonl-gate |
+| `5dedc208` | chore(task): archive 06-21-fix-kiro-workflow-injection |
+| `2c1b3761` | chore: record journal |
+| `e2076418` | chore(task): archive 07-22-subagent-context-limits |
+
+Policy for this group:
+
 - Upstream task archives and developer journals.
 - Temporary WeChat QR refresh.
 - Upstream `0.6.9` package versions and migration manifest.
@@ -75,6 +97,61 @@ These four values are exhaustive and match PRD R1.
 - Marketplace gitlink; `marketplace/` remains vendored normal files.
 - Upstream copies that remove/regress fork planning, verified progress,
   dogfood-update, stale-hash repair, or task-scaffolding behavior.
+
+## I-001 Freeze Verification
+
+Frozen against `git log HEAD..v0.6.9` on branch `chore/sync-upstream-v0.6.9`
+at planning tip `2a39fcc9` (fork base `079a3b84`). Tag object verified:
+
+```text
+git rev-parse 'v0.6.9^{}'
+# 12e279a8af00456b1d0d4e3d0f7f59e7b702202e
+```
+
+No merge or cherry-pick of `v0.6.9` is performed. Tag tip is not an ancestor
+of HEAD. Every upstream-only commit maps to exactly one normalized row or the
+explicit excluded churn group above.
+
+| SHA | Subject | Disposition |
+| --- | --- | --- |
+| `12e279a8` | 0.6.9 | Exclude |
+| `4a5a8df3` | release: 0.6.9 manifest changelog + docs-site changelog pointer | Exclude |
+| `f7d8c32f` | fix(cli): skip binary context files (#471) | Superseded |
+| `7df965f0` | fix(kimi): persist research through coder subagent (#457) | Accept/adapt |
+| `bc36a0ed` | fix(cli): cap OpenCode sub-agent context injection (#441 follow-up) (#456) | Superseded |
+| `402653bd` | chore(codex): update recommended sub-agent model hint to gpt-5.6-terra/high | Accept/adapt |
+| `12f9a3db` | chore(task): archive 07-24-journal-merge-union | Exclude (churn group) |
+| `a5374864` | feat(workspace): journal merge=union + index.md conflict guidance | Accept/adapt |
+| `2d96142d` | chore: record journal | Exclude (churn group) |
+| `95fab3e4` | chore(task): archive 07-23-channel-trusted-context-dirs | Exclude (churn group) |
+| `530d2091` | feat(channel): trusted context dirs for symlinked Trellis workspaces | Accept/adapt |
+| `88b20f90` | chore: refresh WeChat 十群 QR | Exclude (churn group) |
+| `3dc7ba07` | feat(cli): add Snow CLI as class-1 Trellis platform | Accept/adapt |
+| `ee4bffcc` | feat(codex): preserve user-set sub-agent model keys across update | Accept/adapt |
+| `2d638230` | docs(spec): document core task schema vs Python scripts boundary | Accept/adapt |
+| `dfcb9262` | chore: record journal | Exclude (churn group) |
+| `e04babf5` | chore(task): archive 07-22-script-qol-batch | Exclude (churn group) |
+| `53a29d41` | feat(scripts): journal structured flags, task-tree orphan fallback, meta access | Accept/adapt |
+| `5d14195d` | chore: record journal | Exclude (churn group) |
+| `9fa034f2` | chore(task): archive 07-22-no-trellis-skip | Exclude (churn group) |
+| `64df8759` | feat(hooks): no-trellis skip keyword mutes per-turn context injection | Accept/adapt |
+| `63684b5f` | chore(task): archive 06-18-channel-driven-workflow-ux-bugs | Exclude (churn group) |
+| `7a7bebe1` | chore(task): archive 06-18-brainstorm-prd-dedup | Exclude (churn group) |
+| `d31772fc` | chore(task): archive 06-24-issue-292-jsonl-gate | Exclude (churn group) |
+| `5dedc208` | chore(task): archive 06-21-fix-kiro-workflow-injection | Exclude (churn group) |
+| `2c1b3761` | chore: record journal | Exclude (churn group) |
+| `e2076418` | chore(task): archive 07-22-subagent-context-limits | Exclude (churn group) |
+| `ea399def` | feat(hooks): cap sub-agent context injection with configurable limits | Superseded |
+| `dc68f5a9` | ci: build before test in publish workflow | Previously assessed |
+| `c9011ae0` | 0.6.8 | Previously assessed |
+| `26ca25f8` | release: 0.6.8 manifest changelog + docs-site changelog pointer | Previously assessed |
+| `65a83d7d` | ci: build before test so CLI integration tests find dist/ | Previously assessed |
+| `bfa7f99d` | feat(cli): add Kimi Code support | Previously assessed |
+
+Counts: 33 upstream-only commits = 19 functional ledger SHAs across 12
+authoritative rows + 14 non-functional churn exclusions. Disposition values
+used are only `Previously assessed`, `Superseded`, `Accept/adapt`, and
+`Exclude`.
 
 ## Fork Constraints
 

@@ -61,6 +61,11 @@ import {
   isManagedRootDir,
 } from "../configurators/index.js";
 import { replacePythonCommandLiterals } from "../configurators/shared.js";
+import { preserveCodexAgentModelKeys } from "../configurators/codex.js";
+import {
+  ensureGitattributes,
+  needsGitattributesUpdate,
+} from "../configurators/workflow.js";
 import { pruneOrphanManifestKeys } from "../utils/manifest-prune.js";
 import {
   fetchRegistrySpecTemplates,
@@ -967,6 +972,15 @@ async function collectTemplateFiles(
     }
   }
 
+  // Users configure sub-agent models by editing `model` /
+  // `model_reasoning_effort` directly on the generated agent tomls. Preserve
+  // those two keys from the on-disk files into the freshly rendered desired
+  // content so a project whose only local edit is these keys is not flagged
+  // as a modified-file conflict by the hash comparison below.
+  if (platforms.has("codex")) {
+    preserveCodexAgentModelKeys(cwd, files);
+  }
+
   preserveExistingClaudeStatusLine(cwd, files);
 
   for (const [filePath, content] of await collectRegistrySpecTemplates(cwd)) {
@@ -1304,7 +1318,7 @@ function backupFile(
 const BACKUP_DIRS = ALL_MANAGED_DIRS;
 
 /** Root-level managed files to include in update backups. */
-const BACKUP_FILES = [FILE_NAMES.AGENTS] as const;
+const BACKUP_FILES = [FILE_NAMES.AGENTS, ".gitattributes"] as const;
 
 /**
  * Patterns to exclude from backup (user data that shouldn't be backed up)
@@ -2507,6 +2521,10 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
     );
   }
 
+  // This read-only check keeps a missing journal union rule in the update plan
+  // without mutating before the user consents and the project backup exists.
+  const gitattributesUpdateNeeded = needsGitattributesUpdate(cwd);
+
   // Check if there's anything to do
   const isUpgrade = cliVsProject > 0;
   const isDowngrade = cliVsProject < 0;
@@ -2524,7 +2542,8 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
     changes.autoUpdateFiles.length === 0 &&
     changes.changedFiles.length === 0 &&
     !hasPendingMigrations &&
-    !hasSafeDeletes
+    !hasSafeDeletes &&
+    !gitattributesUpdateNeeded
   ) {
     if (!options.dryRun) {
       // Repair missing/stale hashes for content-matching managed files.
@@ -2657,6 +2676,12 @@ export async function update(options: UpdateOptions): Promise<UpdateResult> {
     console.log(
       chalk.gray(`\nBackup created: ${path.relative(cwd, backupDir)}/`),
     );
+  }
+
+  // Add the journal-only union rule only after consent and backup. The helper
+  // preserves existing root attributes and appends the rule at most once.
+  if (gitattributesUpdateNeeded) {
+    ensureGitattributes(cwd);
   }
 
   // Execute migrations if --migrate flag is set

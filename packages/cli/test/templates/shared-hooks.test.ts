@@ -279,6 +279,40 @@ describe("shared-hooks capability table", () => {
     expect(context).not.toContain("Embedded null is malformed");
   });
 
+  it("inject-subagent-context keeps binary/NUL referenced files metadata-only", () => {
+    const bodyMarker = "BINARY_BODY_MARKER_MUST_NOT_APPEAR";
+    const binary = Buffer.concat([
+      Buffer.from("PNG", "utf8"),
+      Buffer.from([0x00, 0xff, 0xfe]),
+      Buffer.from(bodyMarker, "utf8"),
+    ]);
+    const context = runSubagentContextProbe({
+      ".trellis/tasks/bounded-context/implement.jsonl": [
+        JSON.stringify({
+          file: ".trellis/spec/design.png",
+          reason: "binary visual baseline",
+        }),
+        JSON.stringify({
+          file: ".trellis/spec/invalid.bin",
+          reason: "legacy binary export",
+        }),
+      ].join("\n"),
+      ".trellis/tasks/bounded-context/prd.md": "# PRD\n",
+      ".trellis/spec/design.png": binary,
+      ".trellis/spec/invalid.bin": Buffer.from([0xff, 0xfe, 0xfd]),
+    });
+
+    expect(context).toContain("path: .trellis/spec/design.png");
+    expect(context).toContain("binary visual baseline");
+    expect(context).toContain("path: .trellis/spec/invalid.bin");
+    expect(context).toContain("legacy binary export");
+    expect(context).toMatch(/bytes: \d+/);
+    expect(context).not.toContain(bodyMarker);
+    expect(context).not.toContain("\u0000");
+    expect(context).not.toContain("=== .trellis/spec/design.png ===");
+    expect(context).not.toContain("=== .trellis/spec/invalid.bin ===");
+  });
+
   it("inject-subagent-context caps UTF-8 artifacts and aggregate context with path-bearing notices", () => {
     const context = runSubagentContextProbe({
       ".trellis/tasks/bounded-context/implement.jsonl": "",

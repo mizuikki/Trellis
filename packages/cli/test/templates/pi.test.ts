@@ -167,6 +167,67 @@ describe("pi templates", () => {
     expect(context).not.toContain(task);
   });
 
+  it("keeps binary/NUL referenced files metadata-only without body injection", () => {
+    const root = mkdtempSync(join(tmpdir(), "trellis-pi-binary-context-"));
+    const task = join(root, ".trellis", "tasks", "bounded-context");
+    mkdirSync(join(root, ".git"), { recursive: true });
+    mkdirSync(join(root, ".trellis", ".runtime", "sessions"), { recursive: true });
+    mkdirSync(join(root, ".trellis", "spec"), { recursive: true });
+    mkdirSync(task, { recursive: true });
+    writeFileSync(
+      join(root, ".trellis", ".runtime", "sessions", "pi_binary.json"),
+      JSON.stringify({ current_task: ".trellis/tasks/bounded-context" }),
+    );
+    const bodyMarker = "PI_BINARY_BODY_MARKER";
+    const binary = Buffer.concat([
+      Buffer.from("PNG", "utf8"),
+      Buffer.from([0x00, 0xff, 0xfe]),
+      Buffer.from(bodyMarker, "utf8"),
+    ]);
+    writeFileSync(join(root, ".trellis", "spec", "design.png"), binary);
+    writeFileSync(
+      join(root, ".trellis", "spec", "invalid.bin"),
+      Buffer.from([0xff, 0xfe, 0xfd]),
+    );
+    writeFileSync(
+      join(task, "implement.jsonl"),
+      [
+        JSON.stringify({
+          file: ".trellis/spec/design.png",
+          reason: "Pi binary baseline",
+        }),
+        JSON.stringify({
+          file: ".trellis/spec/invalid.bin",
+          reason: "Pi legacy binary",
+        }),
+      ].join("\n"),
+    );
+    writeFileSync(join(task, "prd.md"), "# PRD\n");
+
+    const context = loadExtensionInternals(root).buildContext(
+      root,
+      "trellis-implement",
+      "pi_binary",
+    );
+
+    expect(context).toContain(".trellis/spec/design.png");
+    expect(context).toContain("Pi binary baseline");
+    expect(context).toContain(".trellis/spec/invalid.bin");
+    expect(context).toContain("Pi legacy binary");
+    expect(context).not.toContain(bodyMarker);
+    expect(context).not.toContain("\u0000");
+    expect(context).not.toContain("=== .trellis/spec/design.png ===");
+  });
+
+  it("documents the no-trellis skip keyword as an explicit Pi coverage gap", () => {
+    const extension = getExtensionTemplate();
+    // Pi must not rewrite user text / register an input handler for skip.
+    expect(extension).not.toContain("prompt_injection");
+    expect(extension).not.toContain("skip_keyword");
+    expect(extension).not.toContain("no-trellis");
+    expect(extension).not.toContain("promptHasSkipKeyword");
+  });
+
   it("enforces Pi artifact, entry, source, and rendered-index limits", () => {
     const root = mkdtempSync(join(tmpdir(), "trellis-pi-all-limits-"));
     const task = join(root, ".trellis", "tasks", "limits");

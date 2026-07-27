@@ -859,6 +859,42 @@ describe("opencode inject-subagent-context (issue #264)", () => {
     );
   });
 
+  it("keeps binary/NUL referenced files metadata-only without body injection", () => {
+    const task = join(dir, ".trellis", "tasks", "demo-task");
+    const spec = join(dir, ".trellis", "spec");
+    mkdirSync(spec, { recursive: true });
+    const bodyMarker = "OPENCODE_BINARY_BODY_MARKER";
+    const binary = Buffer.concat([
+      Buffer.from("PNG", "utf8"),
+      Buffer.from([0x00, 0xff, 0xfe]),
+      Buffer.from(bodyMarker, "utf8"),
+    ]);
+    writeFileSync(join(spec, "design.png"), binary);
+    writeFileSync(join(spec, "invalid.bin"), Buffer.from([0xff, 0xfe, 0xfd]));
+    writeFileSync(
+      join(task, "implement.jsonl"),
+      [
+        JSON.stringify({
+          file: ".trellis/spec/design.png",
+          reason: "OpenCode binary baseline",
+        }),
+        JSON.stringify({
+          file: ".trellis/spec/invalid.bin",
+          reason: "OpenCode legacy binary",
+        }),
+      ].join("\n"),
+    );
+
+    const context = new TrellisContext(dir).buildTaskContext(task, ["implement.jsonl"]);
+    expect(context).toContain("path: .trellis/spec/design.png");
+    expect(context).toContain("OpenCode binary baseline");
+    expect(context).toContain("path: .trellis/spec/invalid.bin");
+    expect(context).toContain("OpenCode legacy binary");
+    expect(context).not.toContain(bodyMarker);
+    expect(context).not.toContain("\u0000");
+    expect(context).not.toContain("=== .trellis/spec/design.png ===");
+  });
+
   it("indexes JSONL references without inlining bodies and bounds task context", async () => {
     const specPath = join(dir, ".trellis", "spec", "demo.md");
     mkdirSync(join(dir, ".trellis", "spec"), { recursive: true });
@@ -1066,5 +1102,151 @@ describe("opencode chat.message subagent skip (issue #264)", () => {
 
     expect(parts[0].text).toContain("<workflow-state>");
     expect(parts[0].text).toContain("user prompt");
+  });
+
+  it("inject-workflow-state.js skips injection when the prompt contains the default skip keyword", async () => {
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+    const parts: ChatMessagePart[] = [
+      { type: "text", text: "no-trellis what does this regex do" },
+    ];
+
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts },
+    );
+
+    expect(parts).toHaveLength(1);
+    expect(parts[0].text).toBe("no-trellis what does this regex do");
+  });
+
+  it("inject-workflow-state.js does not skip on 'no-trellisfoo' (word-boundary negative)", async () => {
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+    const parts: ChatMessagePart[] = [
+      { type: "text", text: "no-trellisfoo is a strange word" },
+    ];
+
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts },
+    );
+
+    expect(parts[0].text).toContain("<workflow-state>");
+  });
+
+  it("inject-workflow-state.js honors a custom prompt_injection.skip_keyword", async () => {
+    writeFileSync(
+      join(dir, ".trellis", "config.yaml"),
+      ["prompt_injection:", '  skip_keyword: "off-topic"'].join("\n"),
+    );
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+
+    const skipped: ChatMessagePart[] = [
+      { type: "text", text: "off-topic question" },
+    ];
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts: skipped },
+    );
+    expect(skipped[0].text).toBe("off-topic question");
+
+    const notSkipped: ChatMessagePart[] = [
+      { type: "text", text: "no-trellis question" },
+    ];
+    await hooks["chat.message"](
+      { sessionID: "main-session-2", agent: "build" },
+      { parts: notSkipped },
+    );
+    expect(notSkipped[0].text).toContain("<workflow-state>");
+  });
+
+  it("inject-workflow-state.js disables the escape hatch with skip_keyword: \"\"", async () => {
+    writeFileSync(
+      join(dir, ".trellis", "config.yaml"),
+      ["prompt_injection:", '  skip_keyword: ""'].join("\n"),
+    );
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+    const parts: ChatMessagePart[] = [
+      { type: "text", text: "no-trellis question" },
+    ];
+
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts },
+    );
+
+    expect(parts[0].text).toContain("<workflow-state>");
+  });
+
+  it("inject-workflow-state.js disables with bare skip_keyword: (no value)", async () => {
+    writeFileSync(
+      join(dir, ".trellis", "config.yaml"),
+      ["prompt_injection:", "  skip_keyword:"].join("\n"),
+    );
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+    const parts: ChatMessagePart[] = [
+      { type: "text", text: "no-trellis question" },
+    ];
+
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts },
+    );
+
+    expect(parts[0].text).toContain("<workflow-state>");
+  });
+
+  it("inject-workflow-state.js keeps default when prompt_injection has no skip_keyword key", async () => {
+    writeFileSync(
+      join(dir, ".trellis", "config.yaml"),
+      ["prompt_injection:", "  # no keys"].join("\n"),
+    );
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+    const parts: ChatMessagePart[] = [
+      { type: "text", text: "no-trellis question" },
+    ];
+
+    await hooks["chat.message"](
+      { sessionID: "main-session", agent: "build" },
+      { parts },
+    );
+
+    expect(parts).toHaveLength(1);
+    expect(parts[0].text).toBe("no-trellis question");
+  });
+
+  it("inject-workflow-state.js skips on CJK/non-ASCII adjacency (ASCII word class)", async () => {
+    const hooks = (await injectWorkflowStatePlugin({
+      directory: dir,
+    })) as ChatMessageHooks;
+
+    for (const text of [
+      "中文no-trellis",
+      "no-trellis中文",
+      "请用 no-trellis 跳过",
+      "αno-trellis",
+      "no-trellisβ",
+    ]) {
+      const parts: ChatMessagePart[] = [{ type: "text", text }];
+      await hooks["chat.message"](
+        { sessionID: `main-${text}`, agent: "build" },
+        { parts },
+      );
+      expect(parts, `expected skip for ${JSON.stringify(text)}`).toHaveLength(
+        1,
+      );
+      expect(parts[0].text).toBe(text);
+    }
   });
 });

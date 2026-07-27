@@ -8,7 +8,7 @@ For per-platform integration mechanics (which directory each platform writes, wh
 
 ## Overview
 
-`configurators/shared.ts` exists to keep platform configurators (`configurators/claude.ts`, `configurators/cursor.ts`, `configurators/codex.ts`, `configurators/gemini.ts`, `configurators/iflow.ts`, `configurators/kiro.ts`, `configurators/qoder.ts`, `configurators/copilot.ts`, `configurators/codebuddy.ts`, `configurators/droid.ts`, `configurators/kilo.ts`, `configurators/antigravity.ts`, `configurators/devin.ts`, `configurators/pi.ts`, `configurators/opencode.ts`) from independently re-implementing the same byte-for-byte rendering, write, and prelude-injection logic. Drift between configurators reliably becomes a bug:
+`configurators/shared.ts` exists to keep platform configurators (`configurators/claude.ts`, `configurators/cursor.ts`, `configurators/codex.ts`, `configurators/gemini.ts`, `configurators/iflow.ts`, `configurators/kiro.ts`, `configurators/qoder.ts`, `configurators/copilot.ts`, `configurators/codebuddy.ts`, `configurators/droid.ts`, `configurators/kilo.ts`, `configurators/antigravity.ts`, `configurators/devin.ts`, `configurators/pi.ts`, `configurators/opencode.ts`, `configurators/snow.ts`, and other registered platforms) from independently re-implementing the same byte-for-byte rendering, write, and prelude-injection logic. Drift between configurators reliably becomes a bug:
 
 - If two platforms render `{{PYTHON_CMD}}` differently, `trellis update`'s template-hash compare reports a phantom diff after every install.
 - If two configurators that both write into `.agents/skills/` resolve `{{CMD_REF}}` per-platform, the last writer wins and clobbers the other (see `platform-integration.md` "Rule: `.agents/skills/` writes use `resolvePlaceholdersNeutral()`").
@@ -129,6 +129,9 @@ After conditional blocks are stripped, both renderers run `RE_BLANK_LINES = /\n{
 Configurators must respect these. They are not enforced by types; tests in `test/configurators/` and `test/regression.test.ts` catch most violations.
 
 - **Init and update agree byte-for-byte.** Every file `configure*()` writes during init must appear with byte-identical content in `collectPlatformTemplates.*` for update hash tracking. Any post-write transform (`resolvePlaceholders`, `replacePythonCommandLiterals`, `wrapWithSkillFrontmatter`, `injectPullBasedPreludeMarkdown`, `normalizeCopilotMarkdownAgents`) must run in both paths.
+- **Snow is class-1 with private hooks.** `configureSnow` / `collectSnowTemplates` own `.snow/**` skills, prompt commands, agents, Snow-native hooks, and `SNOW.md`. Do not route Snow through `writeSharedHooks` for the shared Python bundle; Snow context must still honor the metadata-only UTF-8-byte contract.
+- **Codex model keys are configurator-local.** Preservation of `model` /
+  `model_reasoning_effort` lives in `configurators/codex.ts`, not `shared.ts`.
 - **`replacePythonCommandLiterals` runs at write time.** Helpers in this file already call it inside `writeSkills` / `writeAgents` / `writeSharedHooks`. A configurator that does its own `await writeFile(...)` must call it explicitly. If `collectTemplates()` returns the post-replacement string, the write must produce the same string.
 - **`.agents/skills/` writes use `resolvePlaceholdersNeutral`.** See `platform-integration.md` "Rule: `.agents/skills/` writes use `resolvePlaceholdersNeutral()`". Per-platform skill roots (`.claude/skills/`, `.qoder/skills/`, etc.) keep using `resolvePlaceholders`.
 - **Class-2 agent definitions carry the pull-based prelude.** `applyPullBasedPreludeMarkdown` / `applyPullBasedPreludeToml` must run on every class-2 platform's `trellis-implement` and `trellis-check` definitions (research is intentionally exempt).

@@ -3,7 +3,7 @@
   "name": "sync-upstream-v0-6-9",
   "title": "Sync upstream v0.6.9",
   "description": "Selectively adapt applicable upstream v0.6.9 behavior, preserve fork-specific contracts, and prepare source version 1.0.2 without deploying root dogfood.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": "cli",

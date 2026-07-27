@@ -110,6 +110,58 @@ Both regexes MUST use the `\1` backreference variant — `[workflow-state:([A-Za
 
 ---
 
+## Per-turn `no-trellis` escape hatch
+
+Optional one-turn mute for the per-turn `<workflow-state>` breadcrumb only.
+It never affects SessionStart injection or sub-agent context loading.
+
+### Config
+
+```yaml
+# .trellis/config.yaml (commented discovery section in the packaged template)
+prompt_injection:
+  skip_keyword: "no-trellis"   # "" disables the escape hatch entirely
+```
+
+- Default keyword when the section/key is absent: standalone `no-trellis`.
+- Quoted empty string `""` disables skipping.
+- Bare empty (`skip_keyword:` with no value) also disables — both the Python
+  simple YAML parser (`{}`) and the OpenCode line scanner (`""`) resolve it to
+  the disabled state. Do **not** treat bare empty as "absent → default".
+- Other non-string values fall back to the default.
+- Python owner: `common.config.get_prompt_injection_config()` (mirrored by the
+  shared hook's `_resolve_skip_keyword()` and OpenCode's line scanner).
+
+### Match semantics
+
+- Case-insensitive standalone word match.
+- Word characters are the **explicit ASCII class** `[A-Za-z0-9_]` plus hyphen
+  — identical in Python and OpenCode. Do **not** use language-native `\w`
+  (Python `\w` is Unicode; JS `\w` is ASCII-only by default, so the two
+  diverge on CJK adjacency).
+- Non-ASCII (CJK, Greek, …) is a boundary: `中文no-trellis` and
+  `no-trellis中文` **do** match.
+- Hyphen still glues tokens: `no-trellisx`, `xno-trellis`, and
+  `foo-no-trellis` do **not** match; whitespace/punctuation boundaries do.
+- On a hit, the hook exits with empty injection before expensive active-task /
+  workflow parsing work.
+
+### Host matrix (selective sync scope)
+
+| Runtime | Decision | Mechanism |
+| --- | --- | --- |
+| Shared Python `inject-workflow-state.py` consumers | Implement | Read keyword, match prompt, empty injection |
+| OpenCode `inject-workflow-state.js` | Implement | Same standalone-word, case-insensitive match |
+| Pi | Explicit gap | No speculative input interception (raw-prompt / cache stability) |
+| OMP | Explicit gap | Not part of the accepted upstream implementation |
+| Snow | Explicit gap | Pinned Snow hook set does not implement the keyword |
+
+Regression: `test/scripts/prompt-injection-skip-keyword.integration.test.ts`
+covers hit / miss / custom keyword / disabled / SessionStart and sub-agent
+unaffected paths for the implemented hosts.
+
+---
+
 ## Source of truth
 
 `workflow.md` is **the only editable source** for breadcrumb body text. The
@@ -260,9 +312,9 @@ rely on categorical breadcrumb invisibility inside sub-agents.
 | `inject-subagent-context` (`implement.jsonl`/`check.jsonl` + task artifact injection) | ❌ | ✅ | ❌ | ❌ |
 | Pull-based prelude (`shared.ts:buildPullBasedPrelude`) | N/A | N/A | ✅ | fallback |
 
-Hook-inject platforms: claude, cursor, codebuddy, droid, kiro (`agentSpawn`), opencode (JS plugin).
-Pull-prelude platforms: codex, gemini, qoder, copilot.
-Extension-backed platforms: pi.
+Hook-inject platforms: claude, cursor, codebuddy, droid, kiro (`agentSpawn`), opencode (JS plugin), snow (Snow-specific hooks).
+Pull-prelude platforms: codex, gemini, qoder, copilot, kimi.
+Extension-backed platforms: pi, omp.
 Hookless: kilo, antigravity, devin.
 
 **Implication**: sub-agent-required guidance must still be propagated through

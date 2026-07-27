@@ -58,7 +58,11 @@ Before writing backend code, read the relevant guidelines based on your task:
 - Editing `commands/workflow.ts`, `utils/workflow-resolver.ts`, workflow marketplace entries, or `init --workflow` behavior → [commands-workflow.md](./commands-workflow.md)
 - Editing the `platforms` subcommand in `cli/index.ts` → [commands-platforms.md](./commands-platforms.md)
 - Editing `commands/uninstall.ts` or `utils/uninstall-scrubbers.ts` → [commands-uninstall.md](./commands-uninstall.md) + [uninstall-scrubbers.md](./uninstall-scrubbers.md)
-- Editing `commands/channel/**` (events.jsonl protocol, supervisors, adapters, project buckets, channel-lifecycle commands) → [commands-channel.md](./commands-channel.md)
+- Editing `commands/channel/**` (events.jsonl protocol, supervisors, adapters, project buckets, channel-lifecycle commands, trusted context roots) → [commands-channel.md](./commands-channel.md)
+- Editing per-turn breadcrumb skip keyword / `prompt_injection` → [workflow-state-contract.md](./workflow-state-contract.md)
+- Editing Snow platform registration or `.snow/` templates/hooks → [platform-integration.md](./platform-integration.md) "Snow CLI Platform Contract"
+- Editing journal `.gitattributes` / `ensureGitattributes` → [directory-structure.md](./directory-structure.md)
+- Recording selective upstream imports → [release-process.md](./release-process.md) + root `UPSTREAM_SYNC.md`
 
 Also read [unit-test/conventions.md](../unit-test/conventions.md) — specifically the "When to Write Tests" section.
 

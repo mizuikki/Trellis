@@ -15,6 +15,7 @@ Usage:
     python3 task.py set-branch <dir> <branch>   # Set git branch
     python3 task.py set-base-branch <dir> <branch>  # Set PR target branch
     python3 task.py set-scope <dir> <scope>     # Set scope for PR title
+    python3 task.py set-meta <dir> <key> <value>  # Set a task metadata key
     python3 task.py archive <task-dir>          # Archive completed task
     python3 task.py list                        # List active tasks
     python3 task.py list-archive [month]        # List archived tasks
@@ -55,6 +56,7 @@ from common.task_store import (
     cmd_set_branch,
     cmd_set_base_branch,
     cmd_set_scope,
+    cmd_set_meta,
     cmd_add_subtask,
     cmd_remove_subtask,
 )
@@ -291,9 +293,14 @@ def cmd_list(args: argparse.Namespace) -> int:
 
     # Display tasks hierarchically
     count = 0
+    # Globally printed names: guarantees each task appears at most once even
+    # when parent pointers and children lists form pure/mutual cycles.
+    printed: set[str] = set()
 
-    def _print_task(dir_name: str, indent: int = 0) -> None:
+    def _print_task(dir_name: str, indent: int = 0, ancestry: set[str] | None = None) -> None:
         nonlocal count
+        if dir_name in printed:
+            return
         t = all_tasks[dir_name]
 
         # Apply --mine filter
@@ -323,15 +330,51 @@ def cmd_list(args: argparse.Namespace) -> int:
         else:
             print(f"{prefix}{dir_name}/ ({status_label}){pkg_tag}{progress} [{colored(t.assignee or '-', Colors.CYAN)}]{marker}")
         count += 1
+        printed.add(dir_name)
 
-        # Print children indented
+        # Print children indented; skip already-seen names so a cyclic
+        # children graph cannot recurse forever.
+        path = ancestry if ancestry is not None else set()
+        path = path | {dir_name}
         for child_name in t.children:
-            if child_name in all_tasks:
-                _print_task(child_name, indent + 1)
+            if child_name in all_tasks and child_name not in path:
+                _print_task(child_name, indent + 1, path)
 
-    # Display only top-level tasks (those without a parent)
+    def _in_parent_cycle(dir_name: str) -> bool:
+        """True when ``dir_name`` lies on a cycle in the parent pointer graph."""
+        seen: list[str] = []
+        cur: str | None = dir_name
+        while cur is not None and cur in all_tasks:
+            if cur in seen:
+                # Cycle starts at the first repeat; only members on the
+                # loop itself are synthetic roots (not tails that feed in).
+                return dir_name in seen[seen.index(cur):]
+            seen.append(cur)
+            nxt = all_tasks[cur].parent
+            if not nxt or nxt not in all_tasks:
+                return False
+            cur = nxt
+        return False
+
+    # Roots: no parent, dangling parent, pure self-parent, or any member of
+    # a parent-pointer cycle (mutual/triangle/…). `printed` + child ancestry
+    # guarantee each task appears at most once.
     for dir_name in sorted(all_tasks.keys()):
-        if not all_tasks[dir_name].parent:
+        parent = all_tasks[dir_name].parent
+        if (
+            not parent
+            or parent not in all_tasks
+            or parent == dir_name
+            or _in_parent_cycle(dir_name)
+        ):
+            _print_task(dir_name)
+
+    # Residual: tasks that point *into* a parent cycle (or any other graph
+    # oddity that left them unvisited) still must appear once. They are not
+    # true roots, but with no cycle-safe parent to hang under they render
+    # flat. Normal parent→child trees were already fully covered above.
+    for dir_name in sorted(all_tasks.keys()):
+        if dir_name not in printed:
             _print_task(dir_name)
 
     if count == 0:
@@ -402,6 +445,7 @@ Usage:
   python3 task.py set-branch <dir> <branch>          Set git branch
   python3 task.py set-base-branch <dir> <branch>     Set PR target branch
   python3 task.py set-scope <dir> <scope>            Set scope for PR title
+  python3 task.py set-meta <dir> <key> <value>       Set/overwrite a task metadata key
   python3 task.py archive <task-dir>                 Archive completed task
   python3 task.py add-subtask <parent> <child>       Link child task to parent
   python3 task.py remove-subtask <parent> <child>    Unlink child from parent
@@ -419,6 +463,7 @@ List options:
 Examples:
   python3 task.py create "Add login feature" --slug add-login
   python3 task.py create "Add login feature" --slug add-login --package cli
+  python3 task.py create "Add login feature" --meta linear=ENG-123 --meta epic=auth
   python3 task.py create "Child task" --slug child --parent .trellis/tasks/01-21-parent
   python3 task.py add-context <dir> implement .trellis/spec/cli/backend/auth.md "Auth guidelines"
   python3 task.py set-branch <dir> task/add-login
@@ -491,6 +536,11 @@ def main() -> int:
         help="PR target branch (overrides origin/HEAD detection and the checked-out-branch fallback)",
     )
     p_create.add_argument(
+        "--meta",
+        action="append",
+        help="Task metadata key=value (repeatable)",
+    )
+    p_create.add_argument(
         "--no-start",
         action="store_true",
         help="Create the task without making it active in this session",
@@ -549,6 +599,12 @@ def main() -> int:
     p_scope.add_argument("dir", help="Task directory")
     p_scope.add_argument("scope", help="Scope name")
 
+    # set-meta
+    p_setmeta = subparsers.add_parser("set-meta", help="Set/overwrite a task metadata key")
+    p_setmeta.add_argument("dir", help="Task directory")
+    p_setmeta.add_argument("key", help="Metadata key")
+    p_setmeta.add_argument("value", help="Metadata value")
+
     # archive
     p_archive = subparsers.add_parser("archive", help="Archive task")
     p_archive.add_argument("name", help="Task directory or name")
@@ -592,6 +648,7 @@ def main() -> int:
         "set-branch": cmd_set_branch,
         "set-base-branch": cmd_set_base_branch,
         "set-scope": cmd_set_scope,
+        "set-meta": cmd_set_meta,
         "archive": cmd_archive,
         "add-subtask": cmd_add_subtask,
         "remove-subtask": cmd_remove_subtask,

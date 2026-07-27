@@ -53,3 +53,16 @@ Before accepting an upstream change, decide whether it affects generated
 consumer files. If it does, add a fork-versioned migration manifest and test a
 consumer fixture. Record the upstream commit or area and its compatibility
 impact in `UPSTREAM_SYNC.md`.
+
+### v0.6.9 boundary → fork `1.0.2`
+
+- Upstream tag `v0.6.9` (`12e279a8`) is **provenance only**.
+- Fork packages advance together to `1.0.2` with CLI Core dependency kept at
+  `workspace:*`.
+- Author non-breaking `1.0.2.json` for top-level `prompt_injection` discovery;
+  do not add upstream `0.6.9.json`.
+- Record every normalized disposition (Previously assessed / Superseded /
+  Accept/adapt / Exclude) in `UPSTREAM_SYNC.md`.
+- Root dogfood `.trellis/.version`, `.trellis/.template-hashes.json`, and
+  `.trellis/config.yaml` are not deployment targets of the selective-import
+  task; dogfood-update remains a separate post-release operation.

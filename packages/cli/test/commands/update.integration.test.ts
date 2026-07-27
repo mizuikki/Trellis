@@ -62,6 +62,7 @@ import { VERSION } from "../../src/constants/version.js";
 import { DIR_NAMES, FILE_NAMES, PATHS } from "../../src/constants/paths.js";
 import { computeHash } from "../../src/utils/template-hash.js";
 import {
+  configYamlTemplate,
   getAllScripts,
   workflowMdTemplate,
 } from "../../src/templates/trellis/index.js";
@@ -1125,6 +1126,97 @@ describe("update() integration", () => {
     );
   });
 
+  it("#12c 1.0.1→1.0.2 appends prompt_injection and leaves nested channel keys as discovery-only", async () => {
+    await setupProject();
+
+    // Modified consumer config: no prompt_injection section, and no nested
+    // trusted-root keys under channel. The top-level section must be appended
+    // via configSectionsAdded; nested keys must NOT be force-appended as a
+    // second top-level channel: block.
+    const customizedConfig = [
+      "# Trellis Configuration",
+      'session_commit_message: "chore: record journal"',
+      "# Local 1.0.1 customization that must survive update.",
+      "",
+      "channel:",
+      "  worker_guard:",
+      "    idle_timeout: 5m",
+      "    max_live_workers: 6",
+      "",
+    ].join("\n");
+
+    stageVersionedUpgradeProject({
+      fromVersion: "1.0.1",
+      userModifiedTemplates: {
+        [`${DIR_NAMES.WORKFLOW}/config.yaml`]: customizedConfig,
+      },
+    });
+
+    await update({ skipAll: true });
+
+    expect(fs.readFileSync(versionFilePath(), "utf-8")).toBe(VERSION);
+    expect(VERSION).toBe("1.0.2");
+
+    const updatedConfig = readProjectFile(`${DIR_NAMES.WORKFLOW}/config.yaml`);
+    expect(updatedConfig).toContain(
+      "Local 1.0.1 customization that must survive update.",
+    );
+    expect(updatedConfig).toContain("# Per-turn prompt injection");
+    expect(updatedConfig).toContain("prompt_injection:");
+    expect(updatedConfig).toContain("skip_keyword");
+
+    // Nested trusted-root keys are template/spec discovery for customized
+    // configs — they must not appear via a duplicated top-level channel: append.
+    const channelHeadingMatches = updatedConfig.match(/^channel:\s*$/gm) ?? [];
+    expect(channelHeadingMatches.length).toBe(1);
+    expect(updatedConfig).not.toContain("trusted_context_dirs:");
+    expect(updatedConfig).not.toContain("auto_trust_trellis_symlinks:");
+
+    // Idempotent: a second update must not re-append the section.
+    await update({ skipAll: true });
+    const afterRerun = readProjectFile(`${DIR_NAMES.WORKFLOW}/config.yaml`);
+    const promptMatches = afterRerun.match(/prompt_injection:/g) ?? [];
+    expect(promptMatches.length).toBe(1);
+    expect(afterRerun.match(/^channel:\s*$/gm) ?? []).toHaveLength(1);
+    expect(afterRerun).not.toContain("trusted_context_dirs:");
+    expect(afterRerun).not.toContain("auto_trust_trellis_symlinks:");
+  });
+
+  it("#12d 1.0.1→1.0.2 refreshes pristine config with one channel section and nested trusted-root guidance", async () => {
+    await setupProject();
+
+    const oldPristineConfig = [
+      "# Trellis Configuration",
+      "max_journal_lines: 2000",
+      "",
+      "channel:",
+      "  worker_guard:",
+      "    idle_timeout: 5m",
+      "    max_live_workers: 6",
+      "",
+    ].join("\n");
+    stageVersionedUpgradeProject({
+      fromVersion: "1.0.1",
+      pristineTemplates: {
+        [`${DIR_NAMES.WORKFLOW}/config.yaml`]: oldPristineConfig,
+      },
+    });
+
+    await update({ skipAll: true });
+
+    const updatedConfig = readProjectFile(`${DIR_NAMES.WORKFLOW}/config.yaml`);
+    expect(updatedConfig).toBe(configYamlTemplate);
+    expect(updatedConfig.match(/^channel:\s*$/gm) ?? []).toHaveLength(1);
+    expect(
+      updatedConfig.match(/^\s{2}# trusted_context_dirs:\s*$/gm) ?? [],
+    ).toHaveLength(1);
+    expect(
+      updatedConfig.match(
+        /^\s{2}# auto_trust_trellis_symlinks:\s+false\s*$/gm,
+      ) ?? [],
+    ).toHaveLength(1);
+  });
+
   it("#13 user-edited spec/guides files are preserved after update with force", async () => {
     await setupProject();
 
@@ -1303,6 +1395,81 @@ describe("update() integration", () => {
 
     // File SHOULD be created (no hash = truly new)
     expect(fs.existsSync(targetPath)).toBe(true);
+  });
+
+  it("#15a installs .gitattributes only after interactive update consent (#415)", async () => {
+    await setupProject();
+
+    const gitattributesPath = path.join(tmpDir, ".gitattributes");
+    fs.rmSync(gitattributesPath, { force: true });
+    vi.mocked(inquirer.prompt).mockClear();
+
+    const result = await update({});
+
+    expect(result.status).toBe("updated");
+    expect(inquirer.prompt).toHaveBeenCalledTimes(1);
+    const content = fs.readFileSync(gitattributesPath, "utf-8");
+    expect(content).toContain(".trellis/workspace/*/journal-*.md merge=union");
+  });
+
+  it("#15b cancellation leaves custom .gitattributes untouched (#415)", async () => {
+    await setupProject();
+
+    const gitattributesPath = path.join(tmpDir, ".gitattributes");
+    const userContent = "# my own rules\n*.png binary\n";
+    fs.writeFileSync(gitattributesPath, userContent);
+    vi.mocked(inquirer.prompt).mockResolvedValueOnce({ proceed: false });
+
+    const result = await update({});
+
+    expect(result.status).toBe("cancelled");
+    expect(fs.readFileSync(gitattributesPath, "utf-8")).toBe(userContent);
+  });
+
+  it("#15c does not duplicate an existing user journal merge=union rule (#415)", async () => {
+    await setupProject();
+
+    const gitattributesPath = path.join(tmpDir, ".gitattributes");
+    const userContent =
+      "# my own rules\n*.png binary\n.trellis/workspace/*/journal-*.md merge=union\n";
+    fs.writeFileSync(gitattributesPath, userContent);
+
+    await update({ force: true });
+
+    expect(fs.readFileSync(gitattributesPath, "utf-8")).toBe(userContent);
+  });
+
+  it("#15d backs up custom .gitattributes and appends one journal rule without clobbering (#415)", async () => {
+    await setupProject();
+
+    const gitattributesPath = path.join(tmpDir, ".gitattributes");
+    const userContent = "# my own rules\n*.png binary\n";
+    fs.writeFileSync(gitattributesPath, userContent);
+
+    await update({ force: true });
+
+    const updated = fs.readFileSync(gitattributesPath, "utf-8");
+    expect(updated.startsWith(userContent)).toBe(true);
+    expect(
+      updated.match(/\.trellis\/workspace\/\*\/journal-\*\.md merge=union/g) ??
+        [],
+    ).toHaveLength(1);
+
+    const backupNames = fs
+      .readdirSync(path.join(tmpDir, DIR_NAMES.WORKFLOW))
+      .filter((entry) => entry.startsWith(".backup-"));
+    expect(backupNames).toHaveLength(1);
+    expect(
+      fs.readFileSync(
+        path.join(
+          tmpDir,
+          DIR_NAMES.WORKFLOW,
+          backupNames[0] ?? "",
+          ".gitattributes",
+        ),
+        "utf-8",
+      ),
+    ).toBe(userContent);
   });
 
   it("#16 config.yaml update.skip prevents file from being updated", async () => {
@@ -1545,6 +1712,125 @@ describe("update() integration", () => {
     expect(fs.readFileSync(settingsPath, "utf-8")).toBe(settingsBefore);
   });
 
+  it("#22c preserves Codex model / model_reasoning_effort keys across update", async () => {
+    await init({ yes: true, force: true, codex: true });
+
+    const agentRel = ".codex/agents/trellis-implement.toml";
+    const agentPath = projectFile(agentRel);
+    const pristine = fs.readFileSync(agentPath, "utf-8");
+    expect(pristine).toContain('# model = "gpt-5.6-terra"');
+    expect(pristine).not.toMatch(/^model = "/m);
+
+    // User pins only the two durable keys; everything else stays managed.
+    const withKeys =
+      pristine.replace(
+        /^(sandbox_mode\s*=\s*".*"\n)/m,
+        '$1model = "gpt-5.6-luna"\nmodel_reasoning_effort = "low"\n',
+      );
+    fs.writeFileSync(agentPath, withKeys);
+
+    // Stage a template body change so update must rewrite the agent file.
+    // With key preservation, desired content keeps the user keys, so the
+    // on-disk file (keys only) matches desired after re-render and is not a
+    // conflict. Stage hashes to the pristine content to force auto-update
+    // when body also differs.
+    const hashes = readHashesV2(hashFilePath());
+    hashes[agentRel] = computeHash(pristine);
+    writeHashesV2(hashFilePath(), hashes);
+
+    // Mutate on-disk body slightly so content differs from the key-preserving
+    // desired render unless keys are re-applied correctly. Re-write keys into
+    // a body that matches the current template except for the pinned keys.
+    fs.writeFileSync(agentPath, withKeys);
+
+    await update({ force: true });
+
+    const updated = fs.readFileSync(agentPath, "utf-8");
+    expect(updated).toContain('model = "gpt-5.6-luna"');
+    expect(updated).toContain('model_reasoning_effort = "low"');
+    // Fresh template hints remain as comments (not live pins).
+    expect(updated).toContain('# model = "gpt-5.6-terra"');
+    expect(updated).toContain('# model_reasoning_effort = "high"');
+    // Keys sit immediately after sandbox_mode.
+    const lines = updated.split("\n");
+    const sandboxIdx = lines.findIndex((l) => l.startsWith("sandbox_mode"));
+    expect(lines[sandboxIdx + 1]).toBe('model = "gpt-5.6-luna"');
+    expect(lines[sandboxIdx + 2]).toBe('model_reasoning_effort = "low"');
+  });
+
+  it("#22c2 treats pristine Codex agents with model keys as a non-force no-conflict update", async () => {
+    await init({ yes: true, force: true, codex: true });
+
+    const agentRel = ".codex/agents/trellis-implement.toml";
+    const agentPath = projectFile(agentRel);
+    const pristine = fs.readFileSync(agentPath, "utf-8");
+    const withKeys = pristine.replace(
+      /^(sandbox_mode\s*=\s*".*"\n)/m,
+      '$1model = "gpt-5.6-luna"\nmodel_reasoning_effort = "low"\n',
+    );
+    fs.writeFileSync(agentPath, withKeys);
+    vi.mocked(inquirer.prompt).mockClear();
+
+    const result = await update({});
+
+    expect(result).toEqual({ status: "noop" });
+    expect(inquirer.prompt).not.toHaveBeenCalled();
+    expect(fs.readFileSync(agentPath, "utf-8")).toBe(withKeys);
+  });
+
+  it("#22d unrelated Codex agent edits still take the modified-file conflict path", async () => {
+    await init({ yes: true, force: true, codex: true });
+
+    const agentRel = ".codex/agents/trellis-check.toml";
+    const agentPath = projectFile(agentRel);
+    const pristine = fs.readFileSync(agentPath, "utf-8");
+
+    // User edits the agent body (not just model keys) and stages hashes to
+    // pristine so update classifies the drift as a user modification.
+    const userEdited = pristine.replace(
+      "You are the Trellis reviewer agent.",
+      "You are the Trellis reviewer agent.\nUSER CUSTOM BODY EDIT",
+    );
+    fs.writeFileSync(agentPath, userEdited);
+    const hashes = readHashesV2(hashFilePath());
+    hashes[agentRel] = computeHash(pristine);
+    writeHashesV2(hashFilePath(), hashes);
+
+    await update({ skipAll: true });
+
+    // Unrelated body edit is preserved under skipAll (normal conflict path).
+    expect(fs.readFileSync(agentPath, "utf-8")).toBe(userEdited);
+  });
+
+  it("#22e managed Kimi writers route research through coder, not explore", async () => {
+    await init({ yes: true, force: true, kimi: true });
+
+    const researchSkill = readProjectFile(
+      ".kimi-code/skills/trellis-research/SKILL.md",
+    );
+    expect(researchSkill).toContain("built-in `coder` sub-agent");
+    expect(researchSkill).toContain("`explore` sub-agent is read-only");
+    expect(researchSkill).not.toContain(
+      "dispatches the built-in `explore` sub-agent",
+    );
+
+    const workflow = readProjectFile(".trellis/workflow.md");
+    expect(workflow).toMatch(
+      /Kimi Code[\s\S]{0,200}built-in `coder` sub-agent/,
+    );
+    expect(workflow).not.toMatch(
+      /dispatch `trellis-research` to the built-in `explore`/,
+    );
+
+    const platformMap = readProjectFile(
+      ".agents/skills/trellis-meta/references/platform-files/platform-map.md",
+    );
+    expect(platformMap).toContain("dispatch to the built-in `coder`");
+    expect(platformMap).not.toMatch(
+      /trellis-research` uses built-in `explore`/,
+    );
+  });
+
   // --- Breaking-change migration gate (v0.5.0-beta.0+) ---
   // Gate: if upgrading from a version that spans a breaking manifest with
   // recommendMigrate=true, `update` must be invoked with --migrate (or --dry-run
@@ -1761,7 +2047,7 @@ describe("update() integration", () => {
       "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]",
     );
     expect(updated).toContain(
-      "[/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Oh My Pi]",
+      "[/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]",
     );
     expect(updated).toContain("[codex-inline, Kilo, Antigravity, Devin]");
     expect(updated).not.toContain("[Codex]");

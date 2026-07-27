@@ -147,6 +147,19 @@ describe("init() integration", () => {
     ).toBe(true);
   });
 
+  it("#1a writes .gitattributes with the journal merge=union rule (#415)", async () => {
+    await init({ yes: true });
+
+    const gitattributes = fs.readFileSync(
+      path.join(tmpDir, ".gitattributes"),
+      "utf-8",
+    );
+    expect(gitattributes).toContain(
+      ".trellis/workspace/*/journal-*.md merge=union",
+    );
+    expect(gitattributes).not.toContain("index.md merge=union");
+  });
+
   it("#1b does not print the promotional pain-point block", async () => {
     await init({ yes: true });
 
@@ -721,6 +734,84 @@ describe("init() integration", () => {
     expect(trackedPaths).toEqual(
       expect.arrayContaining([...traeTemplates.keys()]),
     );
+  });
+
+  it("#3m snow platform creates skills, commands, agents, and class-1 hooks", async () => {
+    await init({ yes: true, snow: true });
+
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "skills", "trellis-check", "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "skills", "trellis-start", "SKILL.md"),
+      ),
+    ).toBe(false);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "commands", "trellis-continue.json"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(tmpDir, ".snow", "agents", "trellis-check.md")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "agents", "trellis-research.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "hooks", "write-trellis-context.py"),
+      ),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".snow", "SNOW.md"))).toBe(true);
+
+    const implement = fs.readFileSync(
+      path.join(tmpDir, ".snow", "agents", "trellis-implement.md"),
+      "utf-8",
+    );
+    expect(implement).toContain("Progress Reporting");
+    expect(implement).toContain("stable ID");
+    expect(implement).toContain("verification evidence");
+    expect(implement).toContain(
+      "The supervising main session is the only checklist writer",
+    );
+
+    const snowTemplates = collectPlatformTemplates("snow");
+    expect(snowTemplates).toBeInstanceOf(Map);
+    if (!snowTemplates) {
+      throw new Error("Expected snow templates");
+    }
+    for (const [filePath, content] of snowTemplates) {
+      const diskPath = path.join(tmpDir, filePath);
+      expect(fs.existsSync(diskPath), `${filePath} written on disk`).toBe(true);
+      expect(fs.readFileSync(diskPath, "utf-8"), `${filePath} bytes`).toBe(
+        content,
+      );
+    }
+  });
+
+  it("#3m-alias --snocli configures the Snow platform", async () => {
+    await init({ yes: true, snocli: true });
+
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "skills", "trellis-check", "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".snow", "hooks", "beforeSubAgentStart.json"),
+      ),
+    ).toBe(true);
   });
 
   it("#3m zcode platform filters start command and writes hooks (hasHooks=true)", async () => {

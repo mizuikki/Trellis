@@ -95,6 +95,8 @@ program
   .option("--trae", "Include Trae IDE commands")
   .option("--grok", "Include Grok Build skills and agents")
   .option("--kimi", "Include Kimi Code skills")
+  .option("--snow", "Include Snow CLI skills and commands")
+  .option("--snocli", "Alias for --snow")
   .option(
     "--with-statusline",
     "Install the Trellis statusLine for Claude Code (off by default)",
@@ -140,6 +142,10 @@ program
         );
         options.devin = true;
         delete options.windsurf;
+      }
+      if (options.snocli) {
+        options.snow = true;
+        delete options.snocli;
       }
       await init(options);
     } catch (error) {
