@@ -288,6 +288,9 @@ function handleNotification(msg: JsonRpcInbound, ctx: CodexCtx): ParseResult {
       return { events: [{ kind: "error", payload: { message } }] };
     }
     case "turn/aborted":
+      ctx.pendingDone = false;
+      if (ctx.terminalErrorSeen) return { events: [] };
+      ctx.terminalErrorSeen = true;
       return {
         events: [{ kind: "error", payload: { message: "turn aborted" } }],
       };

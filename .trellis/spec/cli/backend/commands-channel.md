@@ -738,6 +738,7 @@ interface CodexCtx {
 | `turn/completed` with `turn.status:"failed"` | Emit one terminal `error` using `turn.error.message` when present, then suppress duplicate terminal failures for the same turn. |
 | Top-level `error` with `willRetry:true` | Emit non-terminal warning progress so the retry remains visible. |
 | Top-level `error` without `willRetry:true` | Emit one terminal `error`, suppressing a duplicate failed-turn/app-server report for the same turn. |
+| `turn/aborted` | Emit one terminal `error`, clear pending completion state, and participate in the same per-turn terminal-error deduplication. |
 | New outbound `turn/start` | Reset `terminalErrorSeen` so the next turn can report its own terminal failure. |
 
 Consumer contract:

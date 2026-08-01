@@ -247,6 +247,41 @@ describe("Codex channel adapter", () => {
     ).toHaveLength(1);
   });
 
+  it("deduplicates aborted turns against other terminal failures", () => {
+    const failedFirst = createCodexCtx();
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "model unavailable" }, willRetry: false },
+        },
+        failedFirst,
+      ).events,
+    ).toHaveLength(1);
+    expect(
+      parse({ method: "turn/aborted", params: {} }, failedFirst).events,
+    ).toEqual([]);
+
+    const abortedFirst = createCodexCtx();
+    parse({ method: "turn/completed", params: {} }, abortedFirst);
+    expect(abortedFirst.pendingDone).toBe(true);
+    expect(
+      parse({ method: "turn/aborted", params: {} }, abortedFirst).events,
+    ).toEqual([{ kind: "error", payload: { message: "turn aborted" } }]);
+    expect(abortedFirst.pendingDone).toBe(false);
+    expect(
+      parse(
+        {
+          method: "turn/completed",
+          params: {
+            turn: { status: "failed", error: { message: "request failed" } },
+          },
+        },
+        abortedFirst,
+      ).events,
+    ).toEqual([]);
+  });
+
   describe("sandbox override (#413)", () => {
     it("defaults to workspace-write when no sandbox is given", () => {
       const params = buildCodexThreadStartParams("/tmp/proj");
@@ -266,9 +301,7 @@ describe("Codex channel adapter", () => {
     it("parseCodexSandboxMode accepts documented modes", () => {
       expect(parseCodexSandboxMode(undefined)).toBeUndefined();
       expect(parseCodexSandboxMode("read-only")).toBe("read-only");
-      expect(parseCodexSandboxMode("workspace-write")).toBe(
-        "workspace-write",
-      );
+      expect(parseCodexSandboxMode("workspace-write")).toBe("workspace-write");
       expect(parseCodexSandboxMode("danger-full-access")).toBe(
         "danger-full-access",
       );
