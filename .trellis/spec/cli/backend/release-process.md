@@ -66,3 +66,17 @@ impact in `UPSTREAM_SYNC.md`.
 - Root dogfood `.trellis/.version`, `.trellis/.template-hashes.json`, and
   `.trellis/config.yaml` are not deployment targets of the selective-import
   task; dogfood-update remains a separate post-release operation.
+
+### v0.6.11 boundary → fork `1.0.3`
+
+- Upstream tag `v0.6.11` (`a82d4d4c`) is provenance only; the 15-commit range
+  after `v0.6.9` is dispositioned in the task assessment ledger.
+- Fork packages advance together to `1.0.3`; Core remains `workspace:*`.
+- Author non-breaking, no-action `1.0.3.json`; do not import upstream
+  `0.6.10`, `0.6.11`, or `0.7.0-beta.*` manifests.
+- Accepted behavior includes post-0.6.9 regressions, Pi model/thinking,
+  channel reliability, bounded Git probes, UTF-8 hook stdin, tracked platform
+  ownership, and Python 3.9 CI. Fork context, release, and topology contracts
+  remain authoritative.
+- Root dogfood version, template hashes, and config remain a separate
+  post-release deployment step.

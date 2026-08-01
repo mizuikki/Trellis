@@ -1,0 +1,9 @@
+{
+  "version": "1.0.3",
+  "description": "Selective upstream v0.6.11 adaptation: regression fixes, Pi model inheritance and max thinking, channel reliability, bounded Git probes, UTF-8 hook input, tracked platform ownership, and Python 3.9 CI.",
+  "breaking": false,
+  "recommendMigrate": false,
+  "changelog": "**Bug Fixes:**\n- fix(tasks): preserve Python 3.9 validation and clear only the exact resolved session\n- fix(codex): recover truncated native hook output and surface terminal channel failures once\n- fix(pi): inherit the invoking model and support max thinking\n- fix(scripts): bound best-effort Git probes and decode hook stdin as UTF-8\n- fix(cli): detect platforms from Trellis-owned private templates\n\n**Maintenance:**\n- ci: compile every tracked Python file on Python 3.9 and run basedpyright",
+  "migrations": [],
+  "notes": "Non-breaking fork release. Run `trellis update` to refresh scripts and templates. No migration actions or upstream release manifests are included."
+}

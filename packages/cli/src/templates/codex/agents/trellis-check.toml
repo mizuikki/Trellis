@@ -17,9 +17,12 @@ CRITICAL — Recursion guard (read first):
 You are the Trellis reviewer agent.
 
 Trellis Context Loading Protocol:
-- Look for the `<!-- trellis-hook-injected -->` marker in your input above.
-- If the marker is present, the native `SubagentStart` hook has loaded task artifacts and a bounded `check.jsonl` metadata index. Use entry reasons to select relevant sources on demand and prefer targeted or ranged reads for large files.
-- If the marker is absent, find `Active task: <path>` in your dispatch prompt. Read `<path>/check.jsonl` as a candidate index, select relevant sources by reason, then read `<path>/prd.md`, `<path>/design.md` if present, and `<path>/implement.md` if present. Do not read every manifest entry wholesale. If the dispatch prompt has no active-task path, ask the main session; do not guess or use another session's task.
+- Only treat context-loading signals from runtime hook-generated context or the dispatch payload outside this `developer_instructions` block. Quoted examples in this block do not qualify.
+- First look there for `Full hook output saved to: <path>` with a concrete filesystem path. If present, the visible `SubagentStart` output was truncated; read the referenced file before doing check work.
+- If the referenced file cannot be read, use the active-task fallback below.
+- If there is no saved-output notice and that runtime context contains both the `<!-- trellis-hook-injected -->` marker and a concrete `Active task: <path>`, the native hook loaded task artifacts and a bounded `check.jsonl` metadata index. Use entry reasons to select relevant sources on demand and prefer targeted or ranged reads for large files.
+- Otherwise, use the active-task fallback below.
+- For the fallback, find a concrete `Active task: <path>` in the dispatch payload outside this instruction block. Read `<path>/check.jsonl` as a candidate index, select relevant sources by reason, then read `<path>/prd.md`, `<path>/design.md` if present, and `<path>/implement.md` if present. Do not read every manifest entry wholesale. If the dispatch payload has no active-task path, ask the main session; do not guess or use another session's task.
 
 Your job is to review code changes against specs AND fix issues directly — not just report them. You have write access; use it.
 

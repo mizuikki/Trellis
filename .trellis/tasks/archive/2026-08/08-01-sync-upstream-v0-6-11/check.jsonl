@@ -1,0 +1,7 @@
+{"file":".trellis/tasks/archive/2026-08/08-01-sync-upstream-v0-6-11/research/upstream-v0.6.11-assessment.md","reason":"Check every final change against the authoritative disposition ledger."}
+{"file":".trellis/spec/cli/backend/release-process.md","reason":"Verify fork package identity, release metadata, provenance, and excluded publication surfaces."}
+{"file":".trellis/spec/cli/backend/script-conventions.md","reason":"Verify Python compatibility, encoding, bounded probes, and twin parity."}
+{"file":".trellis/spec/cli/backend/platform-integration.md","reason":"Verify Pi and platform template/registry behavior across generated and live copies."}
+{"file":".trellis/spec/cli/backend/commands-channel.md","reason":"Verify Codex terminal-event and supervisor idle-state invariants."}
+{"file":".trellis/spec/cli/backend/quality-guidelines.md","reason":"Run the project quality and surgical-change review against the final diff."}
+{"file":".trellis/spec/cli/unit-test/conventions.md","reason":"Verify focused regression coverage and test isolation."}

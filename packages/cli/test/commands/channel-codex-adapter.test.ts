@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCodexThreadStartParams,
   createCodexCtx,
+  encodeCodexUserMessage,
   parseCodexLine,
   parseCodexSandboxMode,
 } from "../../src/commands/channel/adapters/codex.js";
@@ -195,6 +196,92 @@ describe("Codex channel adapter", () => {
     expect(completed.events).toEqual([{ kind: "done", payload: {} }]);
   });
 
+  it("emits one terminal error, keeps retry warnings non-terminal, and resets next turn", () => {
+    const ctx = createCodexCtx();
+    const retry = parse(
+      {
+        method: "error",
+        params: { error: { message: "retrying" }, willRetry: true },
+      },
+      ctx,
+    );
+    expect(retry.events).toEqual([
+      {
+        kind: "progress",
+        payload: { detail: { kind: "warning", message: "retrying" } },
+      },
+    ]);
+
+    const failed = parse(
+      {
+        method: "turn/completed",
+        params: {
+          turn: { status: "failed", error: { message: "model unavailable" } },
+        },
+      },
+      ctx,
+    );
+    expect(failed.events).toEqual([
+      { kind: "error", payload: { message: "model unavailable" } },
+    ]);
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "model unavailable" }, willRetry: false },
+        },
+        ctx,
+      ).events,
+    ).toEqual([]);
+
+    ctx.threadId = "thread-1";
+    encodeCodexUserMessage(ctx, "try again");
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "second failure" }, willRetry: false },
+        },
+        ctx,
+      ).events,
+    ).toHaveLength(1);
+  });
+
+  it("deduplicates aborted turns against other terminal failures", () => {
+    const failedFirst = createCodexCtx();
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "model unavailable" }, willRetry: false },
+        },
+        failedFirst,
+      ).events,
+    ).toHaveLength(1);
+    expect(
+      parse({ method: "turn/aborted", params: {} }, failedFirst).events,
+    ).toEqual([]);
+
+    const abortedFirst = createCodexCtx();
+    parse({ method: "turn/completed", params: {} }, abortedFirst);
+    expect(abortedFirst.pendingDone).toBe(true);
+    expect(
+      parse({ method: "turn/aborted", params: {} }, abortedFirst).events,
+    ).toEqual([{ kind: "error", payload: { message: "turn aborted" } }]);
+    expect(abortedFirst.pendingDone).toBe(false);
+    expect(
+      parse(
+        {
+          method: "turn/completed",
+          params: {
+            turn: { status: "failed", error: { message: "request failed" } },
+          },
+        },
+        abortedFirst,
+      ).events,
+    ).toEqual([]);
+  });
+
   describe("sandbox override (#413)", () => {
     it("defaults to workspace-write when no sandbox is given", () => {
       const params = buildCodexThreadStartParams("/tmp/proj");
@@ -214,9 +301,7 @@ describe("Codex channel adapter", () => {
     it("parseCodexSandboxMode accepts documented modes", () => {
       expect(parseCodexSandboxMode(undefined)).toBeUndefined();
       expect(parseCodexSandboxMode("read-only")).toBe("read-only");
-      expect(parseCodexSandboxMode("workspace-write")).toBe(
-        "workspace-write",
-      );
+      expect(parseCodexSandboxMode("workspace-write")).toBe("workspace-write");
       expect(parseCodexSandboxMode("danger-full-access")).toBe(
         "danger-full-access",
       );

@@ -1,0 +1,7 @@
+{"file":".trellis/tasks/archive/2026-08/08-01-sync-upstream-v0-6-11/research/upstream-v0.6.11-assessment.md","reason":"Authoritative upstream commit and disposition ledger for the selective import."}
+{"file":".trellis/spec/cli/backend/release-process.md","reason":"Fork namespace, version, migration, source-only distribution, and upstream provenance contracts."}
+{"file":".trellis/spec/cli/backend/script-conventions.md","reason":"Python 3.9, Git context, encoding, and live/template twin requirements."}
+{"file":".trellis/spec/cli/backend/platform-integration.md","reason":"Pi, generated platform, hook, registry, and template ownership contracts."}
+{"file":".trellis/spec/cli/backend/commands-channel.md","reason":"Codex adapter terminal events and supervisor idle lifecycle contracts."}
+{"file":".trellis/spec/cli/backend/commands-platforms.md","reason":"Current configured-platform detection and CLI reporting contract."}
+{"file":".trellis/spec/cli/unit-test/conventions.md","reason":"Regression and integration test requirements for accepted fixes."}

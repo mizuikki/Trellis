@@ -299,11 +299,18 @@ All `log_*` functions print to **stdout** (not stderr). Use `print(..., file=sys
 ### `common/git.py` — Git Command Wrapper
 
 ```python
-def run_git(args: list[str], cwd: Path | None = None) -> tuple[int, str, str]
+def run_git(
+    args: list[str],
+    cwd: Path | None = None,
+    timeout: float | None = None,
+) -> tuple[int, str, str]
 ```
 
 - Prepends `git -c i18n.logOutputEncoding=UTF-8` to all commands (cross-platform UTF-8)
 - Uses `encoding="utf-8", errors="replace"` for subprocess output
+- Passes an optional `timeout` through to `subprocess.run`; normal Git
+  operations leave it unset, while best-effort context probes use a short
+  bound
 - Returns `(1, "", error_message)` on exception (never raises)
 - Backward-compatible alias in `git_context.py`: `_run_git_command = run_git`
 
@@ -718,6 +725,13 @@ Replaces 9 scattered task iteration patterns with a single typed API.
 On Windows, Python's stdout AND stdin default to the system code page (e.g., GBK/CP936 in China, CP1252 in Western locales). This causes:
 - `UnicodeEncodeError` when **printing** non-ASCII characters (stdout)
 - `UnicodeDecodeError` when **reading piped** UTF-8 content (stdin), e.g. Chinese text via `cat << EOF | python3 script.py`
+
+Hook hosts are a separate boundary: they send UTF-8 JSON regardless of the
+process locale, including on non-Windows hosts running under an ASCII locale.
+The shared sub-agent hook, shared shell-session hook, and optional Claude
+statusline template must guardedly call `sys.stdin.reconfigure(encoding="utf-8",
+errors="replace")` before reading input. Keep the installed Claude/Cursor hook
+copies byte-identical to their canonical shared templates.
 
 **The Problem Chain (stdout)**:
 
@@ -1365,10 +1379,12 @@ bounded child-repository scan documented in `directory-structure.md`.
 |---|---|
 | Root `rev-parse --is-inside-work-tree` succeeds | Render root branch/status/log |
 | Root probe fails | Render explicit non-Git-root note; skip root status/log commands |
+| A bounded status probe times out or fails | Preserve failed state; never report the repository as clean |
 | Configured `git: true` package has `.git` | Render package status/log |
 | Configured package path lacks `.git` | Skip that package |
 | Root is not Git and configured package repos are empty | Run bounded child repo discovery |
 | Fewer than two child repos are discovered | Do not infer polyrepo layout |
+| More than eight child repositories are discovered | Warn on stderr and skip all automatically inferred package status collection; explicit `packages.*.git: true` entries remain authoritative |
 
 #### 5. Good/Base/Bad Cases
 

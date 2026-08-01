@@ -716,6 +716,7 @@ Adapter state:
 interface CodexCtx {
   pending: Map<number, "initialize" | "thread/start" | "turn/start" | "other">;
   items: Map<string, CodexItemMeta>;
+  terminalErrorSeen: boolean;
   threadId?: string;
   nextId: number;
 }
@@ -734,6 +735,11 @@ interface CodexCtx {
 | Known `type:"reasoning"` | Add `detail.kind = "reasoning"`. |
 | Completed `agentMessage` with `phase:"commentary"` | Continue projecting it as `progress.detail.kind = "commentary"` with summarized `text_delta`. |
 | Completed `agentMessage` with `phase:"final_answer"` or no phase | Continue projecting it as `kind:"message"`; this remains the canonical completed assistant answer. |
+| `turn/completed` with `turn.status:"failed"` | Emit one terminal `error` using `turn.error.message` when present, then suppress duplicate terminal failures for the same turn. |
+| Top-level `error` with `willRetry:true` | Emit non-terminal warning progress so the retry remains visible. |
+| Top-level `error` without `willRetry:true` | Emit one terminal `error`, suppressing a duplicate failed-turn/app-server report for the same turn. |
+| `turn/aborted` | Emit one terminal `error`, clear pending completion state, and participate in the same per-turn terminal-error deduplication. |
+| New outbound `turn/start` | Reset `terminalErrorSeen` so the next turn can report its own terminal failure. |
 
 Consumer contract:
 
@@ -752,6 +758,7 @@ Consumer contract:
 | `item.id` is missing or not a string | Do not write to `ctx.items`; continue normal event projection. |
 | Unknown `item.type` / unknown `phase` | Do not throw; default streamed delta kind to `output`. |
 | Multiple streams interleave in one turn | Do not buffer/reorder globally; preserve event order and make streams separable through `stream_id`. |
+| Completed resident worker has emitted a terminal turn event | Keep the supervisor idle timer active; only active shutdown, timer cancellation, or child exit suppresses idle cleanup. |
 
 #### 5. Good/Base/Bad Cases
 

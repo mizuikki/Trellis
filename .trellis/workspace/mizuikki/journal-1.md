@@ -373,3 +373,35 @@ Adapted selected upstream v0.6.9 behavior for fork version 1.0.2 while preservin
 ### Next Steps
 
 - Review and merge the pull request; keep root dogfood deployment as a separate follow-up.
+
+
+## Session 11: Sync upstream v0.6.11
+
+**Date**: 2026-08-01
+**Task**: Sync upstream v0.6.11
+**Package**: cli
+**Branch**: `chore/sync-upstream-v0.6.11`
+
+### Summary
+
+Selectively adapted upstream v0.6.10-v0.6.11 changes into fork 1.0.3 while preserving fork-specific contracts and leaving root dogfood deployment metadata unchanged.
+
+### Main Changes
+
+- Adapted selected upstream reliability fixes across channel handling, task context, platform detection, hooks, Pi integration, and CI.
+- Updated fork package and migration metadata to 1.0.3 and documented the v0.6.11 sync boundary in UPSTREAM_SYNC.md.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5916e352` | (see git log) |
+
+### Testing
+
+- [OK] pnpm test: 1,940 passed, 1 skipped.
+- [OK] pnpm lint, pnpm typecheck, pnpm build, Python lint and Python 3.9 syntax checks passed.
+
+### Status
+
+[OK] **Completed**
