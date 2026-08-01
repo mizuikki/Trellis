@@ -6,7 +6,14 @@ import path from "node:path";
 
 import { VERSION } from "../constants/version.js";
 import { compareVersions } from "../utils/compare-versions.js";
-import { getTrellisSourceRoot, update, type UpdateResult } from "./update.js";
+import { getConfigSectionsAddedBetween } from "../migrations/index.js";
+import { configYamlTemplate } from "../templates/trellis/index.js";
+import {
+  extractConfigSection,
+  getTrellisSourceRoot,
+  update,
+  type UpdateResult,
+} from "./update.js";
 
 const PREVIEW_FORMAT_VERSION = 1;
 const PROTECTED_PATHS = [
@@ -238,6 +245,34 @@ function agentsManagedBlockOnlyChanged(
   );
 }
 
+function configYamlChangesOnlyExpectedSections(
+  before: string | null,
+  after: string | null,
+  fromVersion: string,
+  toVersion: string,
+): boolean {
+  if (before === after) return true;
+  if (before === null || after === null) return false;
+
+  let expected = before;
+  const seen = new Set<string>();
+  for (const entry of getConfigSectionsAddedBetween(fromVersion, toVersion)) {
+    if (entry.file !== ".trellis/config.yaml") continue;
+    const key = `${entry.file}::${entry.sentinel}`;
+    if (seen.has(key) || expected.includes(entry.sentinel)) continue;
+    seen.add(key);
+
+    const section = extractConfigSection(
+      configYamlTemplate,
+      entry.sectionHeading,
+    );
+    if (!section) return false;
+    const separator = expected.endsWith("\n") ? "\n" : "\n\n";
+    expected += separator + section + "\n";
+  }
+  return after === expected;
+}
+
 function validateHashManifest(root: string): void {
   const manifestPath = path.join(root, ".trellis", ".template-hashes.json");
   const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as {
@@ -340,6 +375,8 @@ function validateUpdatedTarget(
   target: string,
   protectedBefore: Map<string, TreeSnapshot>,
   agentsBefore: string | null,
+  configBefore: string | null,
+  deployedVersion: string,
 ): void {
   if (readDeploymentVersion(target) !== VERSION) {
     throw new DogfoodUpdateError(
@@ -350,6 +387,17 @@ function validateUpdatedTarget(
     const before = protectedBefore.get(protectedPath);
     if (!before) continue;
     if (!snapshotsEqual(before, snapshotTree(target, protectedPath))) {
+      if (
+        protectedPath === ".trellis/config.yaml" &&
+        configYamlChangesOnlyExpectedSections(
+          configBefore,
+          readOptionalFile(target, ".trellis/config.yaml"),
+          deployedVersion,
+          VERSION,
+        )
+      ) {
+        continue;
+      }
       throw new DogfoodUpdateError(
         `Protected path changed during update: ${protectedPath}`,
       );
@@ -449,6 +497,7 @@ export async function previewDogfoodUpdate(
       ]),
     );
     const agentsBefore = readOptionalFile(target, "AGENTS.md");
+    const configBefore = readOptionalFile(target, ".trellis/config.yaml");
     const result = await withWorkingDirectory(target, () =>
       update({
         migrate: true,
@@ -459,7 +508,13 @@ export async function previewDogfoodUpdate(
       }),
     );
     assertUpdateSucceeded(result);
-    validateUpdatedTarget(target, protectedBefore, agentsBefore);
+    validateUpdatedTarget(
+      target,
+      protectedBefore,
+      agentsBefore,
+      configBefore,
+      source.deployedVersion,
+    );
 
     const dryRunBefore = snapshotTree(target, ".");
     const dryRunResult = await withWorkingDirectory(target, () =>
