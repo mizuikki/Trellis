@@ -12,6 +12,7 @@ on:
       - 'marketplace/**'
       - '.github/workflows/ci.yml'
       - 'UPSTREAM_SYNC.md'
+      - '**/*.py'
   pull_request:
     branches: [main]
     paths:
@@ -23,6 +24,7 @@ on:
       - 'marketplace/**'
       - '.github/workflows/ci.yml'
       - 'UPSTREAM_SYNC.md'
+      - '**/*.py'
 
 jobs:
   build:
@@ -38,6 +40,16 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Check Python 3.9 syntax
+        run: |
+          export PYTHONPYCACHEPREFIX="$RUNNER_TEMP/trellis-pycache"
+          git ls-files -z --recurse-submodules '*.py' | xargs -0 python -m py_compile
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -48,6 +60,9 @@ jobs:
 
       - name: Typecheck (core + cli)
         run: pnpm typecheck
+
+      - name: Typecheck Python
+        run: pnpm --filter @mizuikki/trellis lint:py
 
       - name: Lint (core + cli)
         run: pnpm lint

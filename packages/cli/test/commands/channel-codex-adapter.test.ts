@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCodexThreadStartParams,
   createCodexCtx,
+  encodeCodexUserMessage,
   parseCodexLine,
   parseCodexSandboxMode,
 } from "../../src/commands/channel/adapters/codex.js";
@@ -193,6 +194,57 @@ describe("Codex channel adapter", () => {
 
     const completed = parse({ method: "turn/completed", params: {} }, ctx);
     expect(completed.events).toEqual([{ kind: "done", payload: {} }]);
+  });
+
+  it("emits one terminal error, keeps retry warnings non-terminal, and resets next turn", () => {
+    const ctx = createCodexCtx();
+    const retry = parse(
+      {
+        method: "error",
+        params: { error: { message: "retrying" }, willRetry: true },
+      },
+      ctx,
+    );
+    expect(retry.events).toEqual([
+      {
+        kind: "progress",
+        payload: { detail: { kind: "warning", message: "retrying" } },
+      },
+    ]);
+
+    const failed = parse(
+      {
+        method: "turn/completed",
+        params: {
+          turn: { status: "failed", error: { message: "model unavailable" } },
+        },
+      },
+      ctx,
+    );
+    expect(failed.events).toEqual([
+      { kind: "error", payload: { message: "model unavailable" } },
+    ]);
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "model unavailable" }, willRetry: false },
+        },
+        ctx,
+      ).events,
+    ).toEqual([]);
+
+    ctx.threadId = "thread-1";
+    encodeCodexUserMessage(ctx, "try again");
+    expect(
+      parse(
+        {
+          method: "error",
+          params: { error: { message: "second failure" }, willRetry: false },
+        },
+        ctx,
+      ).events,
+    ).toHaveLength(1);
   });
 
   describe("sandbox override (#413)", () => {

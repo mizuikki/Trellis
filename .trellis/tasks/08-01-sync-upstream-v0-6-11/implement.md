@@ -8,52 +8,52 @@
   `research/upstream-v0.6.11-assessment.md` account for tag `a82d4d4c` and all
   15 new commits.
 
-- [ ] **I-002 - Port the v0.6.10 regression fixes.** Adapt Python 3.9 task
+- [x] **I-002 - Port the v0.6.10 regression fixes.** Adapt Python 3.9 task
   validation, exact fallback-session cleanup, and Codex saved-hook-output
   recovery while preserving metadata-only context selection.
   Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/regression.test.ts test/scripts/context-injection-limits.integration.test.ts test/templates/codex.test.ts`.
 
-- [ ] **I-003 - Port Pi parent-model inheritance and max thinking.** Update
+- [x] **I-003 - Port Pi parent-model inheritance and max thinking.** Update
   only the current extension's model/thinking boundaries, synchronize the live
   copy, and adapt focused tests.
   Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/templates/pi.test.ts`
   and `cmp packages/cli/src/templates/pi/extensions/trellis/index.ts.txt .pi/extensions/trellis/index.ts`.
 
-- [ ] **I-004 - Port channel failure and idle-timeout fixes.** Add Codex
+- [x] **I-004 - Port channel failure and idle-timeout fixes.** Add Codex
   terminal-error classification/dedup/reset and keep idle cleanup active after
   completed turns.
   Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/commands/channel-codex-adapter.test.ts test/commands/channel-supervisor-idle.test.ts`.
 
-- [ ] **I-005 - Bound Git context probes and decode hook stdin as UTF-8.**
+- [x] **I-005 - Bound Git context probes and decode hook stdin as UTF-8.**
   Apply probe timeouts/repository caps, preserve failed state, update canonical
   templates and live twins, and adapt locale/probe regression tests.
   Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/regression.test.ts`
   plus the Python/hook parity commands in Validation.
 
-- [ ] **I-006 - Detect only Trellis-owned platform configurations.** Use the
+- [x] **I-006 - Detect only Trellis-owned platform configurations.** Use the
   template hash/collector/private-root intersection, retain the narrow legacy
   Windsurf rule, update executable specs, and cover all affected command paths.
   Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/configurators/platforms.test.ts test/commands/platforms.integration.test.ts test/commands/init.integration.test.ts test/commands/update.integration.test.ts`.
 
-- [ ] **I-007 - Strengthen Python CI and reconcile specs.** Compile every
+- [x] **I-007 - Strengthen Python CI and reconcile specs.** Compile every
   tracked Python file on 3.9, run `basedpyright` with the fork package filter,
   set Pyright to 3.9, apply the surviving workflow-spec correction, and update
   only specs owned by accepted behavior.
   Verify: `pnpm --filter @mizuikki/trellis lint:py`, JSON parsing of
   `pyrightconfig.json`, and `git diff --check`.
 
-- [ ] **I-008 - Prepare fork `1.0.3` and provenance.** Bump CLI/Core together,
+- [x] **I-008 - Prepare fork `1.0.3` and provenance.** Bump CLI/Core together,
   add no-action `1.0.3.json`, update `UPSTREAM_SYNC.md`, and keep upstream
   manifests and root dogfood deployment metadata absent/unchanged.
   Verify: `node packages/cli/scripts/release-preflight.js check-versions` plus
   the version, manifest, provenance, and dogfood checks in Validation.
 
-- [ ] **I-009 - Run full-scope validation and exclusion audit.** Run every
+- [x] **I-009 - Run full-scope validation and exclusion audit.** Run every
   Validation command, inspect the complete diff against the ledger, and record
   reproducible evidence before checking this item.
 

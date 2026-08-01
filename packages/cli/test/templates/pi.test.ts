@@ -33,11 +33,19 @@ interface PiExtensionInternals {
   isTrellisAgent: (root: string, agent: string) => boolean;
   parseAgentFM: (content: string) => AgentConfig;
   buildPiArgs: (config: PiRunConfig) => string[];
+  splitModelThinking: (
+    model?: string,
+    fallbackThinking?: string,
+  ) => { model?: string; thinking?: string };
   resolveRunCfg: (
     input: { model?: string; thinking?: string },
     agentCfg: AgentConfig,
     inheritedThinking?: string,
+    inheritedModel?: string,
   ) => PiRunConfig;
+  contextModelRef: (ctx?: {
+    model?: { provider?: string; id?: string };
+  }) => string | undefined;
   cmdHasTrellisCtx: (cmd: string) => boolean;
   shellQuote: (v: string) => string;
   trellisExtension: (pi: {
@@ -58,7 +66,9 @@ export {
   isTrellisAgent,
   parseAgentFM,
   buildPiArgs,
+  splitModelThinking,
   resolveRunCfg,
+  contextModelRef,
   cmdHasTrellisCtx,
   shellQuote,
   trellisExtension,
@@ -530,7 +540,7 @@ describe("pi templates", () => {
       'enum: ["single", "parallel", "chain"]',
     );
     expect(extension).toContain(
-      'enum: ["off", "minimal", "low", "medium", "high", "xhigh"]',
+      'enum: ["off", "minimal", "low", "medium", "high", "xhigh", "max"]',
     );
 
     // Dispatch protocol carries the "Active task: <path>" prefix rule.
@@ -895,6 +905,50 @@ fallbackModels:
         "medium",
       ),
     ).toEqual({ model: "gpt-5:medium", thinking: "medium" });
+  });
+
+  it("inherits the invoking model after per-call and agent choices", () => {
+    const { contextModelRef, resolveRunCfg } = loadExtensionInternals();
+    const inherited = contextModelRef({
+      model: { provider: "openai", id: "gpt-5.6-sol" },
+    });
+    const emptyAgent: AgentConfig = { fallbackModels: [] };
+
+    expect(inherited).toBe("openai/gpt-5.6-sol");
+    expect(resolveRunCfg({}, emptyAgent, "high", inherited)).toEqual({
+      model: "openai/gpt-5.6-sol:high",
+      thinking: "high",
+    });
+    expect(
+      resolveRunCfg(
+        { model: "anthropic/claude-sonnet-4" },
+        emptyAgent,
+        "high",
+        inherited,
+      ).model,
+    ).toBe("anthropic/claude-sonnet-4:high");
+  });
+
+  it("supports max thinking in suffix parsing and Pi arguments", () => {
+    const { buildPiArgs, resolveRunCfg, splitModelThinking } =
+      loadExtensionInternals();
+    const agentCfg: AgentConfig = {
+      model: "openai/gpt-5.6-sol",
+      thinking: "max",
+      fallbackModels: [],
+    };
+
+    expect(resolveRunCfg({}, agentCfg)).toMatchObject({
+      model: "openai/gpt-5.6-sol:max",
+      thinking: "max",
+    });
+    expect(splitModelThinking("openai/gpt-5.6-sol:max")).toEqual({
+      model: "openai/gpt-5.6-sol",
+      thinking: "max",
+    });
+    expect(buildPiArgs({ model: "openai/gpt-5.6-sol", thinking: "max" })).toContain(
+      "openai/gpt-5.6-sol:max",
+    );
   });
 
   it("cmdHasTrellisCtx detects already-prefixed bash commands", () => {

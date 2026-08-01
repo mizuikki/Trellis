@@ -1365,6 +1365,76 @@ describe("regression: issue #252 polyrepo Git context", () => {
       expect.objectContaining({ name: "module_a", path: "module-a" }),
     ]);
   });
+
+  it("skips automatic Git status when too many child repos are discovered", () => {
+    writeConfigYaml("# no packages configured\n");
+    for (let i = 0; i < 9; i++) {
+      fs.mkdirSync(path.join(tmpDir, `repo-${i}`, ".git"), {
+        recursive: true,
+      });
+    }
+
+    const runnerPath = path.join(tmpDir, "run-context.py");
+    runSessionContext("text");
+    const rerun = spawnSync(pythonCmd, [runnerPath], {
+      cwd: tmpDir,
+      encoding: "utf-8",
+    });
+
+    expect(rerun.status).toBe(0);
+    expect(rerun.stdout).not.toContain("## GIT STATUS (repo-");
+    expect(rerun.stderr).toContain("found more than 8 child Git repositories");
+  });
+
+  it("passes timeouts through the Git runner and preserves failed status state", () => {
+    const runnerPath = path.join(tmpDir, "run-git-timeout.py");
+    fs.writeFileSync(
+      runnerPath,
+      [
+        "import json",
+        "import subprocess",
+        "import sys",
+        "from pathlib import Path",
+        "sys.path.insert(0, str(Path.cwd() / '.trellis' / 'scripts'))",
+        "from common.git import run_git",
+        "captured = {}",
+        "def fake_run(*args, **kwargs):",
+        "    captured['timeout'] = kwargs.get('timeout')",
+        "    raise subprocess.TimeoutExpired(args[0], kwargs.get('timeout'))",
+        "subprocess.run = fake_run",
+        "rc, out, err = run_git(['status'], timeout=0.25)",
+        "from common import session_context",
+        "def fake_git(args, cwd=None, timeout=None):",
+        "    if args == ['status', '--porcelain']:",
+        "        return (1, '', 'timed out')",
+        "    return (0, 'true\\n' if args[0] == 'rev-parse' else '', '')",
+        "session_context.run_git = fake_git",
+        "root_info = session_context._collect_root_git_info(Path.cwd())",
+        "print(json.dumps({'rc': rc, 'out': out, 'err': err, 'rootInfo': root_info, **captured}))",
+        "",
+      ].join("\n"),
+      "utf-8",
+    );
+
+    const result = JSON.parse(
+      execSync(`${pythonCmd} ${JSON.stringify(runnerPath)}`, {
+        cwd: tmpDir,
+        encoding: "utf-8",
+      }),
+    ) as {
+      rc: number;
+      out: string;
+      err: string;
+      timeout: number;
+      rootInfo: { isClean: boolean };
+    };
+
+    expect(result.rc).toBe(1);
+    expect(result.out).toBe("");
+    expect(result.err).toContain("timed out");
+    expect(result.timeout).toBe(0.25);
+    expect(result.rootInfo.isClean).toBe(false);
+  });
 });
 
 describe("regression: current-task path normalization", () => {
@@ -3790,6 +3860,52 @@ print(json.dumps({
     // Source should be "session:" (precise match), not "session-fallback:"
     expect(output).toContain("Source: session:codex_session_explicit");
     expect(output).not.toContain("session-fallback");
+  });
+
+  it("[session-fallback] finish removes only the sole resolved fallback session", () => {
+    setupTaskRepo();
+    writeSessionContext("codex_previous-thread", ".trellis/tasks/issue-106");
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+    const fallbackPath = path.join(
+      tmpDir,
+      ".trellis",
+      ".runtime",
+      "sessions",
+      "codex_previous-thread.json",
+    );
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} finish`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ CODEX_THREAD_ID: "current-thread" }),
+      },
+    );
+
+    expect(output).toContain("session-fallback:codex_previous-thread");
+    expect(fs.existsSync(fallbackPath)).toBe(false);
+  });
+
+  it("[session-fallback] finish preserves ambiguous session state", () => {
+    setupTaskRepo();
+    writeSessionContext("codex_thread_a", ".trellis/tasks/issue-106");
+    writeSessionContext("codex_thread_b", ".trellis/tasks/issue-106");
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} finish`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ CODEX_THREAD_ID: "current-thread" }),
+      },
+    );
+
+    expect(output).toContain("No current task set");
+    expect(fs.existsSync(path.join(sessionsDir, "codex_thread_a.json"))).toBe(true);
+    expect(fs.existsSync(path.join(sessionsDir, "codex_thread_b.json"))).toBe(true);
   });
 
   // ------------------------------------------------------------

@@ -337,3 +337,38 @@ describe("fork 1.0.2 migration manifest", () => {
     expect(tmpl).toContain("auto_trust_trellis_symlinks:");
   });
 });
+
+describe("fork 1.0.3 migration manifest", () => {
+  const manifestsDir = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../src/migrations/manifests",
+  );
+
+  it("is a non-breaking no-action manifest after 1.0.2", () => {
+    const versions = getAllMigrationVersions();
+    expect(versions.indexOf("1.0.2")).toBeLessThan(versions.indexOf("1.0.3"));
+
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(manifestsDir, "1.0.3.json"), "utf-8"),
+    ) as {
+      version: string;
+      breaking: boolean;
+      recommendMigrate: boolean;
+      migrations: unknown[];
+    };
+    expect(manifest).toMatchObject({
+      version: "1.0.3",
+      breaking: false,
+      recommendMigrate: false,
+      migrations: [],
+    });
+    for (const excluded of [
+      "0.6.10.json",
+      "0.6.11.json",
+      "0.7.0-beta.0.json",
+      "0.7.0-beta.1.json",
+    ]) {
+      expect(fs.existsSync(path.join(manifestsDir, excluded))).toBe(false);
+    }
+  });
+});
