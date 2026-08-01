@@ -68,7 +68,7 @@ and historical upstream migration manifests remain unchanged.
 ## v0.6.11 Selective Boundary
 
 Authoritative disposition map:
-`.trellis/tasks/08-01-sync-upstream-v0-6-11/research/upstream-v0.6.11-assessment.md`.
+`.trellis/tasks/archive/2026-08/08-01-sync-upstream-v0-6-11/research/upstream-v0.6.11-assessment.md`.
 
 Upstream tag `v0.6.11` = `a82d4d4c`. The tag is provenance only; no complete
 tag merge or wholesale cherry-pick is performed. Fork target is `1.0.3`.

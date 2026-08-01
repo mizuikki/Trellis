@@ -563,8 +563,8 @@ export function getConfiguredPlatforms(cwd: string): Set<AITool> {
   let hasLegacyWindsurfTemplate = false;
   try {
     hasLegacyWindsurfTemplate = fs
-      .readdirSync(path.join(cwd, legacyWindsurfRoot))
-      .some((name) => name.startsWith("trellis-"));
+      .readdirSync(path.join(cwd, legacyWindsurfRoot), { withFileTypes: true })
+      .some((entry) => entry.isFile() && entry.name.startsWith("trellis-"));
   } catch {
     // Missing or unreadable legacy directory is not a configured platform.
   }

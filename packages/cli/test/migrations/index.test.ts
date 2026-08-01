@@ -346,7 +346,11 @@ describe("fork 1.0.3 migration manifest", () => {
 
   it("is a non-breaking no-action manifest after 1.0.2", () => {
     const versions = getAllMigrationVersions();
-    expect(versions.indexOf("1.0.2")).toBeLessThan(versions.indexOf("1.0.3"));
+    const previousIndex = versions.indexOf("1.0.2");
+    const currentIndex = versions.indexOf("1.0.3");
+    expect(previousIndex).not.toBe(-1);
+    expect(currentIndex).not.toBe(-1);
+    expect(previousIndex).toBeLessThan(currentIndex);
 
     const manifest = JSON.parse(
       fs.readFileSync(path.join(manifestsDir, "1.0.3.json"), "utf-8"),

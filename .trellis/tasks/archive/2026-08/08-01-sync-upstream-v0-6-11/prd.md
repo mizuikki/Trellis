@@ -94,26 +94,26 @@ library remains excluded; only its surviving workflow-spec correction applies.
 
 ## Acceptance Criteria
 
-- [ ] The assessment ledger accounts for all 15 new upstream commits and the
+- [x] The assessment ledger accounts for all 15 new upstream commits and the
   final diff contains only accepted/adapted behavior plus fork metadata.
-- [ ] Python 3.9 task validation, fallback session cleanup, and Codex saved-hook
+- [x] Python 3.9 task validation, fallback session cleanup, and Codex saved-hook
   recovery have focused regression coverage.
-- [ ] Pi inherits the parent model at the correct precedence and supports
+- [x] Pi inherits the parent model at the correct precedence and supports
   `max` thinking in both canonical and live extensions.
-- [ ] Codex channel failures surface exactly once, retry warnings remain
+- [x] Codex channel failures surface exactly once, retry warnings remain
   non-terminal, state resets between turns, and completed workers still expire
   through the idle guard.
-- [ ] Git probes and polyrepo discovery are bounded; UTF-8 hook input works
+- [x] Git probes and polyrepo discovery are bounded; UTF-8 hook input works
   under a non-UTF-8 locale; changed Python twins match byte-for-byte.
-- [ ] Platform reporting/update/init/uninstall detection relies on
+- [x] Platform reporting/update/init/uninstall detection relies on
   Trellis-owned tracked templates and rejects native-directory false positives.
-- [ ] CI compiles every tracked Python file on Python 3.9 and runs
+- [x] CI compiles every tracked Python file on Python 3.9 and runs
   `basedpyright` with valid JSON configuration.
-- [ ] CLI/Core/manifest resolve to fork `1.0.3`; provenance names upstream
+- [x] CLI/Core/manifest resolve to fork `1.0.3`; provenance names upstream
   `v0.6.11`; upstream release/beta manifests remain absent.
-- [ ] Focused tests, lint, Python lint, type-check, build, full tests, release
+- [x] Focused tests, lint, Python lint, type-check, build, full tests, release
   preflight, twin parity, and topology/exclusion checks pass.
-- [ ] Root dogfood version/hash/config files are unchanged from `e1c18500`.
+- [x] Root dogfood version/hash/config files are unchanged from `e1c18500`.
 
 ## Out of Scope
 

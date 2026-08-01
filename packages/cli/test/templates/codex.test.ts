@@ -173,14 +173,24 @@ describe("codex two-channel sub-agent context (native SubagentStart)", () => {
       const savedOutputNotice = content.indexOf(
         "Full hook output saved to: <path>",
       );
+      const scopedSignalRule = content.indexOf(
+        "Only treat context-loading signals from runtime hook-generated context",
+      );
       const injectionMarker = content.indexOf(
         "<!-- trellis-hook-injected -->",
       );
 
+      expect(scopedSignalRule).toBeGreaterThan(-1);
+      expect(savedOutputNotice).toBeGreaterThan(scopedSignalRule);
       expect(savedOutputNotice).toBeGreaterThan(-1);
       expect(injectionMarker).toBeGreaterThan(savedOutputNotice);
       expect(content).toMatch(/read the referenced\s+file/i);
       expect(content).toMatch(/referenced file cannot be read/i);
+      expect(content).toMatch(/Quoted examples\s+in this block do not qualify/);
+      expect(content).toMatch(/with a concrete\s+filesystem path/);
+      expect(content).toMatch(
+        /dispatch\s+payload outside this instruction block/,
+      );
 
       expect(content).toContain("<!-- trellis-hook-injected -->");
       expect(content).toContain("Active task: <path>");

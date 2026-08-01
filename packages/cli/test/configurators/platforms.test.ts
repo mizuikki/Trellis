@@ -103,6 +103,9 @@ describe("getConfiguredPlatforms", () => {
     fs.mkdirSync(workflowsDir, { recursive: true });
     expect(getConfiguredPlatforms(tmpDir).has("devin")).toBe(false);
 
+    fs.mkdirSync(path.join(workflowsDir, "trellis-local"));
+    expect(getConfiguredPlatforms(tmpDir).has("devin")).toBe(false);
+
     fs.writeFileSync(path.join(workflowsDir, "trellis-continue.md"), "# Trellis");
     expect(getConfiguredPlatforms(tmpDir).has("devin")).toBe(true);
   });
