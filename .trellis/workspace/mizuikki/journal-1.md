@@ -405,3 +405,27 @@ Selectively adapted upstream v0.6.10-v0.6.11 changes into fork 1.0.3 while prese
 ### Status
 
 [OK] **Completed**
+
+
+## Session 12: Sync upstream to v0.6.14
+
+**Date**: 2026-08-09
+**Task**: Sync upstream to v0.6.14
+**Package**: cli
+**Branch**: `chore/sync-upstream-v0.6.14`
+
+### Summary
+
+Selectively synchronized upstream v0.6.14 into fork version 1.0.4, preserved fork-owned contracts, fixed post-review hook identity and release branch safety issues, and completed full repository verification.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e677bd4d` | (see git log) |
+| `ad5a302d` | (see git log) |
+| `223b08d9` | (see git log) |
+
+### Status
+
+[OK] **Completed**
