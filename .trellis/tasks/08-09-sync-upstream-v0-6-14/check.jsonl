@@ -1,0 +1,10 @@
+{"file":".trellis/tasks/08-09-sync-upstream-v0-6-14/research/upstream-v0.6.14-assessment.md","reason":"Audit the final changed paths and behavior against every accepted, superseded, and excluded upstream row."}
+{"file":".trellis/tasks/08-09-sync-upstream-v0-6-14/research/codex-skill-template-audit.md","reason":"Verify dead Codex payload removal targets inactive files and active fork prompt contracts remain covered."}
+{"file":".trellis/spec/cli/backend/platform-integration.md","reason":"Review all-platform collector/configure parity, hook identity, and template ownership."}
+{"file":".trellis/spec/cli/backend/configurator-shared.md","reason":"Review shared renderer reuse, byte-equivalent outputs, and residual behavior boundaries."}
+{"file":".trellis/spec/cli/backend/commands-mem.md","reason":"Review full-recall semantics, warnings, Grok wiring, phase handling, and adapter tests."}
+{"file":".trellis/spec/cli/backend/trellis-core-sdk.md","reason":"Review Core/CLI separation, public API stability, package imports, and synchronized versions."}
+{"file":".trellis/spec/cli/backend/release-process.md","reason":"Review 1.0.4 metadata, provenance, fork package identity, release safety, and excluded publishing topology."}
+{"file":".trellis/spec/cli/backend/filesystem-safety.md","reason":"Review archive path containment, state-write safety, and canonical/live twin handling."}
+{"file":".trellis/spec/cli/backend/quality-guidelines.md","reason":"Run final code-quality and forbidden-pattern review across the broad selective import."}
+{"file":".trellis/spec/cli/unit-test/conventions.md","reason":"Review regression quality, test isolation, stale-location assertions, and full gate evidence."}

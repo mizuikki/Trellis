@@ -1,0 +1,10 @@
+{"file":".trellis/tasks/08-09-sync-upstream-v0-6-14/research/upstream-v0.6.14-assessment.md","reason":"Authoritative 29-commit disposition ledger, fork constraints, and selective-import ordering."}
+{"file":".trellis/tasks/08-09-sync-upstream-v0-6-14/research/codex-skill-template-audit.md","reason":"Evidence and required treatment for deleting dead Codex skill copies without losing fork contracts."}
+{"file":".trellis/spec/cli/backend/platform-integration.md","reason":"Platform identity, hook/template ownership, init/update behavior, and parity contracts."}
+{"file":".trellis/spec/cli/backend/configurator-shared.md","reason":"Shared rendering, neutral skill output, template-map writing, and configurator invariants."}
+{"file":".trellis/spec/cli/backend/script-conventions.md","reason":"Python task/session script ownership, compatibility, and live/template twin rules."}
+{"file":".trellis/spec/cli/backend/commands-mem.md","reason":"Memory adapter, compaction, warning, project routing, and CLI/Core contracts."}
+{"file":".trellis/spec/cli/backend/trellis-core-sdk.md","reason":"Core/CLI package boundary, public mem API, zero-terminal dependency, and version lock."}
+{"file":".trellis/spec/cli/backend/release-process.md","reason":"Fork version, provenance, source-only release, staging exclusion, and manifest rules."}
+{"file":".trellis/spec/cli/backend/filesystem-safety.md","reason":"Containment, atomic state writes, destructive cleanup, and dogfood twin safety."}
+{"file":".trellis/spec/cli/unit-test/conventions.md","reason":"Regression, integration, environment isolation, and non-tautological test requirements."}
