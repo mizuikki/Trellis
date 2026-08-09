@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
-- **Last Active**: 2026-08-09
+- **Total Sessions**: 11
+- **Last Active**: 2026-08-01
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~431 | Active |
+| `journal-1.md` | ~407 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,7 +29,6 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
-| 12 | 2026-08-09 | Sync upstream to v0.6.14 | `e677bd4d`, `ad5a302d`, `223b08d9` | `chore/sync-upstream-v0.6.14` |
 | 11 | 2026-08-01 | Sync upstream v0.6.11 | `5916e352` | `chore/sync-upstream-v0.6.11` |
 | 10 | 2026-07-27 | Selectively sync upstream v0.6.9 | `abe9102b` | `chore/sync-upstream-v0.6.9` |
 | 9 | 2026-07-27 | Finish dogfood-update stale hash refresh | `1d8574f1`, `112c61dd`, `889aca4f`, `c8ad1d98` | `main` |
