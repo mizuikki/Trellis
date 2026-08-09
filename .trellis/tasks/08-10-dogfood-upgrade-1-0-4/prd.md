@@ -34,18 +34,27 @@ metadata stay consistent with their canonical templates.
 
 ## Acceptance Criteria
 
-- [ ] The reviewed dogfood preview reports deployed version `1.0.3` and target
+- [x] The reviewed dogfood preview reports deployed version `1.0.3` and target
   version `1.0.4`.
-- [ ] The applied patch contains only expected self-hosted deployment files and
+- [x] The applied patch contains only expected self-hosted deployment files and
   deployment metadata; protected task/workspace/backlog/spec content and
   user-owned configuration remain unchanged.
-- [ ] `.trellis/.version` records exactly `1.0.4` after applying the preview.
-- [ ] CLI and Core package manifests remain aligned at `1.0.4`, and
+- [x] `.trellis/.version` records exactly `1.0.4` after applying the preview.
+- [x] CLI and Core package manifests remain aligned at `1.0.4`, and
   `release-preflight.js check-versions` passes.
-- [ ] The dogfood preview's built-in `lint`, `typecheck`, `build`, and `test`
+- [x] The dogfood preview's built-in `lint`, `typecheck`, `build`, and `test`
   quality gates pass before a patch is accepted.
-- [ ] The resulting staged diff is reviewed and contains no preview manifest,
+- [x] The resulting staged diff is reviewed and contains no preview manifest,
   temporary worktree, backup, credential, or other local-only artifact.
+
+## Verification Record
+
+- Preview source commit: `3849e742a900074e382fa0949beae3b5456dd696`.
+- Preview target: `1.0.4`; applied patch contains 10 expected deployment files.
+- Built-in preview gates passed: `pnpm lint`, `pnpm typecheck`, `pnpm build`,
+  and `pnpm test`.
+- Post-apply checks passed: package version preflight, staged diff check, and
+  protected-path preservation check.
 
 ## Out of Scope
 
