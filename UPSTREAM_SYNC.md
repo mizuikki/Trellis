@@ -21,6 +21,7 @@ Record each accepted upstream change before it is released in the fork:
 | 2026-07-25 | Fork-local PR #8 (`3a053bbb`; release `801b1fa0`) | `1.0.1` | Added verified implementation progress reporting across workflow and agent templates. Delegated implement/check reports must identify each item by stable ID or exact legacy checklist line, outcome, and verification evidence; generated templates follow the single-writer execution-checkbox contract. | Non-breaking patch release. No migration actions; `trellis update` refreshes workflow and agent templates with the verified progress-reporting contract. |
 | 2026-07-27 | `v0.6.9` boundary `12e279a8` (provenance only) | `1.0.2` | Selective Accept/adapt import of Snow, per-turn `no-trellis` skip (shared Python + OpenCode), Python script QoL, Codex model-key durability, Kimi research→`coder`, channel trusted roots, and journal `merge=union`. Superseded eager/binary context caps keep the fork metadata-only contract. Upstream package/manifest/docs/publish surfaces remain excluded. | Non-breaking fork manifest `1.0.2.json` appends top-level commented `prompt_injection` via `configSectionsAdded`. Nested `channel.trusted_context_dirs` / `auto_trust_trellis_symlinks` are template/spec discovery only for customized configs (no duplicate top-level `channel:` append). No upstream `0.6.9.json`. Root dogfood `.version` / hashes / config stay on the post-release dogfood-update path. |
 | 2026-08-01 | `v0.6.11` boundary `a82d4d4c` (provenance only) | `1.0.3` | Selective Accept/adapt import of post-0.6.9 regression fixes, Pi model inheritance and `max` thinking, channel terminal/idle reliability, bounded Git probes, UTF-8 hook stdin, tracked platform ownership, and Python 3.9 CI. The reverted per-task workflow feature, upstream release topology, and eager context assumptions remain excluded. | Non-breaking, no-action fork manifest `1.0.3.json`; existing projects run `trellis update` to refresh scripts/templates. No upstream `0.6.10`, `0.6.11`, or `0.7.0-beta.*` manifests. Root dogfood metadata remains unchanged. |
+| 2026-08-09 | `v0.6.14` boundary `18c028c2` (provenance only) | `1.0.4` | Selective Accept/adapt import of native Pi session isolation, archived-context validation, verified hook/session identities, shell-ticket bridging, single-inventory configurators, complete memory recall with Grok, and release branch safety. Dead Codex skill copies are removed. Upstream task, dogfood, asset, docs-site, package, and release topology changes remain excluded. | Non-breaking, no-action fork manifest `1.0.4.json`; existing projects run `trellis update` to refresh scripts/templates. No upstream `0.6.12`, `0.6.13`, `0.6.14`, or `0.7.0-beta.2` manifests. Root dogfood metadata remains unchanged. |
 
 When an imported upstream change needs a migration, copy or re-author its
 actions under a new fork version manifest. Do not reuse an upstream release
@@ -87,3 +88,21 @@ tag merge or wholesale cherry-pick is performed. Fork target is `1.0.3`.
 
 Updating this checkout and rebuilding the CLI are maintainer operations outside
 the `trellis` command surface.
+
+## v0.6.14 Selective Boundary
+
+Authoritative disposition map:
+`.trellis/tasks/08-09-sync-upstream-v0-6-14/research/upstream-v0.6.14-assessment.md`.
+
+Upstream tag `v0.6.14` = `18c028c2`. The tag is provenance only; no complete
+tag merge or wholesale cherry-pick is performed. Fork target is `1.0.4`.
+
+| Disposition | Upstream area | Fork treatment |
+| --- | --- | --- |
+| Accept/adapt | `58f51a04`, `e3c91ba0` | Use native Pi session identity with collision-safe normalization, and remap only validated exact references to archived copies of the same task. |
+| Superseded | `82fc41a2`, `57ea914b` | Remove dead Codex skill copies and their unused loader; common templates remain authoritative. |
+| Accept/adapt | `c5465d04`, `8ab47a77`, `2e90b149`, `a1d2ae75` | Deduplicate environment exports, retain only verified session identities, generalize shell tickets, prefer vendor roots, tolerate bad hook cwd, and use real host tool matchers. Public update reminders remain excluded. |
+| Accept/adapt | `6ddd9412`, `599455b7` | Derive configure and update output from one per-platform managed-file inventory while preserving fork-only transforms and canonical documentation. |
+| Accept/adapt | `08d43351` | Recover complete dialogue across compaction, preserve markers and warnings, deduplicate by occurrence, and add zero-native-dependency Grok discovery across Core and CLI. |
+| Accept/adapt | `f6f51ffa` | Enforce release branch/type policy, push the explicit current branch, and verify tag reachability while preserving fork filters and staging exclusions. |
+| Exclude | `dd442c33`, `43e82239`, `516b34e3`, `cb3d0396`, `7b17052d`, `5f80c9c2`, `2deb5a5f`, `e575dcca`, `370699c1`, `7a821367`, `9aae24cd`, `4ee34b05`, `8102a3eb`, `ede06b9b`, `e4b8bb3b`, `02e6068a`, `18c028c2` | Do not import upstream assets, tasks/workspace records, dogfood regeneration, package versions, migration manifests, docs-site pointers, release topology, or unrelated churn. Re-author applicable compatibility notes under fork `1.0.4`. |

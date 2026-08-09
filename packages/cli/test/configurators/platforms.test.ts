@@ -68,6 +68,17 @@ function readConfiguredFile(root: string, relativePath: string): string {
   return fs.readFileSync(path.join(root, ...relativePath.split("/")), "utf-8");
 }
 
+function walkConfiguredFiles(root: string, relative = ""): string[] {
+  const directory = relative ? path.join(root, ...relative.split("/")) : root;
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const child = relative ? `${relative}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) files.push(...walkConfiguredFiles(root, child));
+    else if (entry.isFile()) files.push(child);
+  }
+  return files.sort();
+}
+
 // =============================================================================
 // getConfiguredPlatforms — detects Trellis-owned platform files
 // =============================================================================
@@ -201,6 +212,25 @@ describe("configurePlatform", () => {
             expectedContent,
           );
         }
+      } finally {
+        fs.rmSync(platformDir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it("configurePlatform writes no file outside each platform collector", async () => {
+    for (const id of PLATFORM_IDS) {
+      const platformDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), `trellis-reverse-${id}-`),
+      );
+      try {
+        await configurePlatform(id, platformDir);
+        const templates = collectPlatformTemplates(id);
+        if (!templates) throw new Error(`${id} did not expose template tracking`);
+        expect(
+          walkConfiguredFiles(platformDir).filter((file) => !templates.has(file)),
+          `${id} wrote files that its collector does not describe`,
+        ).toEqual([]);
       } finally {
         fs.rmSync(platformDir, { recursive: true, force: true });
       }

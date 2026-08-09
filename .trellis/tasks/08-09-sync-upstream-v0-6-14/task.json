@@ -3,7 +3,7 @@
   "name": "sync-upstream-v0-6-14",
   "title": "Sync upstream to v0.6.14",
   "description": "Selectively adapt applicable upstream v0.6.12-v0.6.14 changes while preserving fork-owned workflow, release, package, and repository-topology contracts.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": "cli",

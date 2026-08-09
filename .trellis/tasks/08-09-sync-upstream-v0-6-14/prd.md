@@ -84,23 +84,23 @@ version/hash/config deployment state.
 
 ## Acceptance Criteria
 
-- [ ] AC1: The assessment ledger accounts for all 29 commits and the final diff
+- [x] AC1: The assessment ledger accounts for all 29 commits and the final diff
   contains only accepted/adapted behavior, required tests/specs, and fork
   `1.0.4` metadata. (R1, R8)
-- [ ] AC2: Pi isolation, archive-path validation, env/session identity, shell
+- [x] AC2: Pi isolation, archive-path validation, env/session identity, shell
   tickets, vendor detection, and tool matchers have focused regression coverage
   while fork context semantics remain intact. (R2, R3)
-- [ ] AC3: The dead Codex skill directory and loader are absent; tests validate
+- [x] AC3: The dead Codex skill directory and loader are absent; tests validate
   active common/rendered owners and verified-progress text remains covered. (R4)
-- [ ] AC4: Every platform's init output and collected update map remain
+- [x] AC4: Every platform's init output and collected update map remain
   equivalent after rendering; configured-platform ownership and custom residual
   behavior remain covered. (R5)
-- [ ] AC5: Core/CLI tests prove full compacted recall, occurrence-aware
+- [x] AC5: Core/CLI tests prove full compacted recall, occurrence-aware
   deduplication, warnings, Grok discovery, filtering, projects, search, context,
   extract, and phase behavior. (R6)
-- [ ] AC6: Release safety checks are present; CLI, Core, manifest, dependency,
+- [x] AC6: Release safety checks are present; CLI, Core, manifest, dependency,
   and provenance agree on fork `1.0.4`. (R7)
-- [ ] AC7: Full lint, Python lint/3.9 checks, typecheck, build, tests, release
+- [x] AC7: Full lint, Python lint/3.9 checks, typecheck, build, tests, release
   preflight, twin parity, diff hygiene, and exclusion checks pass. (R2-R8)
 
 ## Out of Scope

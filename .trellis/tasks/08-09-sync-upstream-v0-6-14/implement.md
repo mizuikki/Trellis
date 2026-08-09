@@ -2,59 +2,73 @@
 
 ## Ordered Checklist
 
-- [ ] **I-001 - Freeze the upstream boundary and exclusion guards.** Keep the
+- [x] **I-001 - Freeze the upstream boundary and exclusion guards.** Keep the
   29-SHA assessment authoritative and establish structural checks for excluded
   versions, manifests, topology, task/workspace churn, assets, and dogfood
   metadata. Verify: `git rev-list --count v0.6.11..FETCH_HEAD` prints `29` and
   every SHA appears in `research/upstream-v0.6.14-assessment.md`.
 
-- [ ] **I-002 - Port Pi isolation and archived-context validation.** Adapt
+- [x] **I-002 - Port Pi isolation and archived-context validation.** Adapt
   native Pi session identity/collision handling and exact same-task archive
   remapping without replacing fork context semantics; synchronize required
   twins. Verify: `pnpm --filter @mizuikki/trellis exec vitest run test/templates/pi.test.ts test/scripts/context-injection-limits.integration.test.ts`
   plus the Pi/task-context parity checks in Validation.
 
-- [ ] **I-003 - Port hook and session-identity fixes.** Add env-file
+- [x] **I-003 - Port hook and session-identity fixes.** Add env-file
   deduplication/test isolation, remove unsupported identity names, generalize
   shell tickets, prefer vendor aliases, tolerate bad hook cwd, and expand real
   tool matchers while excluding public update notices. Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/regression.test.ts test/templates/shared-hooks.test.ts test/templates/trae.test.ts`.
 
-- [ ] **I-004 - Remove dead Codex skill payload.** Delete the 13 unused copies
+- [x] **I-004 - Remove dead Codex skill payload.** Delete the 13 unused copies
   and empty loader, keep the user custom-skill directory behavior, and retarget
   tests to common/rendered owners. Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/templates/codex.test.ts test/templates/trellis.test.ts test/regression.test.ts`
   and `test ! -e packages/cli/src/templates/codex/skills`.
 
-- [ ] **I-005 - Converge platform configurators.** Move each platform's managed
+- [x] **I-005 - Converge platform configurators.** Move each platform's managed
   file inventory into its collector, derive configure from the same rendered
   map where possible, preserve residual/fork-only behavior, and reconcile
   canonical specs. Verify:
   `pnpm --filter @mizuikki/trellis exec vitest run test/configurators/platforms.test.ts test/configurators/python-rewrite-parity.test.ts test/configurators/shared.test.ts test/commands/platforms.integration.test.ts test/commands/update.integration.test.ts`.
 
-- [ ] **I-006 - Port complete memory recall and Grok.** Update Core types,
+- [x] **I-006 - Port complete memory recall and Grok.** Update Core types,
   adapters, recovery/dedup/warnings, dispatch/project wiring, CLI platform
   handling, and focused tests as one vertical slice. Verify:
   `pnpm --filter @mizuikki/trellis-core exec vitest run test/mem/adapters.test.ts test/mem/phase.test.ts test/mem/api.test.ts`
   and `pnpm --filter @mizuikki/trellis exec vitest run test/commands/mem-integration.test.ts`.
 
-- [ ] **I-007 - Adapt release branch safety.** Add fail-fast branch/type checks,
+- [x] **I-007 - Adapt release branch safety.** Add fail-fast branch/type checks,
   explicit branch push, and post-push reachability verification without changing
   fork filters, staging exclusions, or distribution topology. Verify focused
   release-script tests if added, then inspect that `release.js` still contains
   `@mizuikki/` filters and `git add -A -- ':!.trellis'`.
 
-- [ ] **I-008 - Prepare fork `1.0.4` and provenance.** Bump CLI/Core together,
+- [x] **I-008 - Prepare fork `1.0.4` and provenance.** Bump CLI/Core together,
   keep `workspace:*`, add the no-action fork manifest, update
   `UPSTREAM_SYNC.md` and applicable specs, and keep upstream manifests/root
   dogfood metadata absent or unchanged. Verify:
   `node packages/cli/scripts/release-preflight.js check-versions` plus the
   structural/version checks in Validation.
 
-- [ ] **I-009 - Run full-scope verification and ledger audit.** Run every final
+- [x] **I-009 - Run full-scope verification and ledger audit.** Run every final
   gate, compare the complete changed-path set with the disposition ledger, and
   record item-level evidence before checking this item. Verify: all commands in
   Validation exit zero and `git diff --check` is clean.
+
+## Completion Evidence
+
+| Item | Evidence |
+| --- | --- |
+| I-001 | `v0.6.11..FETCH_HEAD` contains 29 commits; every short SHA is present in the assessment ledger. |
+| I-002 | Pi/archive focused suite: 32 tests passed; Pi and task-context twins are byte-identical. |
+| I-003 | Hook/session focused suite: 399 tests passed; active-task twins match and changed Python hooks compile. |
+| I-004 | Codex/template focused suite: 406 tests passed; dead Codex skill directory is absent. |
+| I-005 | Configurator focused suite: 183 tests passed; CLI typecheck passed. |
+| I-006 | Core memory focused suite: 120 tests passed; CLI memory integration: 28 tests passed; Core typecheck passed. |
+| I-007 | `release.js` syntax check passed; fork package filter and `.trellis` staging exclusion remain; branch push and reachability guards are present. |
+| I-008 | Version preflight passed at `1.0.4`; manifest registry suite: 29 tests passed; provenance and exclusion checks passed. |
+| I-009 | Root lint, Python lint, Python 3.9 compilation, typecheck, build, and tests passed (Core 344 passed/1 skipped; CLI 1614 passed). Twin, topology, version, provenance, conflict-marker, changed-path ledger, and `git diff --check` audits passed. |
 
 ## Validation
 

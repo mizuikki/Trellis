@@ -115,7 +115,6 @@ describe("trellis template constants", () => {
       : path.resolve(process.cwd(), "../..");
     const sourceConsumers = [
       "packages/cli/src/templates/common/skills/brainstorm.md",
-      "packages/cli/src/templates/codex/skills/brainstorm/SKILL.md",
       "packages/cli/src/templates/copilot/prompts/brainstorm.prompt.md",
     ];
     const trackedConsumers = [
@@ -155,7 +154,6 @@ describe("trellis template constants", () => {
     const scopedTemplates = [
       "packages/cli/src/templates/trellis/scripts/common/task_artifacts.py",
       "packages/cli/src/templates/common/skills/brainstorm.md",
-      "packages/cli/src/templates/codex/skills/brainstorm/SKILL.md",
       "packages/cli/src/templates/copilot/prompts/brainstorm.prompt.md",
       "packages/cli/src/templates/common/commands/continue.md",
     ];
@@ -327,7 +325,6 @@ describe("trellis template constants", () => {
       : path.resolve(process.cwd(), "../..");
     const sourceConsumers = [
       "packages/cli/src/templates/common/skills/check.md",
-      "packages/cli/src/templates/codex/skills/check/SKILL.md",
       "packages/cli/src/templates/copilot/prompts/check.prompt.md",
     ];
 

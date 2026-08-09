@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Cursor beforeShellExecution hook: bridge conversation identity to task.py.
+"""Pre-shell hook: bridge the host session identity to task.py.
 
-Cursor's shell command environment does not inherit SessionStart data. This
-hook writes a short-lived runtime ticket before Cursor runs a shell command
-that calls `task.py start/current/finish`. The task script then consumes the
-ticket only when it has no native session environment.
+Hook-capable hosts provide identity on hook stdin but do not export it to shell
+children. This hook writes a short-lived ticket before a command invokes
+`task.py start/current/finish`; task.py consumes it only as a fallback.
 """
 from __future__ import annotations
 
@@ -28,7 +27,7 @@ if callable(_stdin_reconfigure):
 
 DIR_WORKFLOW = ".trellis"
 DIR_RUNTIME = ".runtime"
-DIR_CURSOR_SHELL = "cursor-shell"
+DIR_SHELL_TICKETS = "shell-tickets"
 SESSION_SUBCOMMANDS = {"start", "current", "finish"}
 TICKET_TTL_SECONDS = 30
 CONTEXT_IDENTITY_KEYS = (
@@ -42,12 +41,30 @@ CONTEXT_IDENTITY_KEYS = (
     "transcriptPath",
     "transcript",
 )
+TOOL_INPUT_KEYS = ("tool_input", "toolInput")
+SHELL_EVENT_RESPONSE = {"permission": "allow"}
 
 
 def _string_value(value: Any) -> str | None:
     if isinstance(value, str):
         stripped = value.strip()
         return stripped or None
+    return None
+
+
+def _resolve_trellis_root(hook_input: dict[str, Any]) -> Path | None:
+    candidates: list[Path] = []
+    payload_cwd = _string_value(hook_input.get("cwd"))
+    if payload_cwd:
+        candidates.append(Path(payload_cwd))
+    try:
+        candidates.append(Path(os.getcwd()))
+    except OSError:
+        pass
+    for candidate in candidates:
+        root = _find_trellis_root(candidate)
+        if root is not None:
+            return root
     return None
 
 
@@ -62,7 +79,30 @@ def _find_trellis_root(start: Path) -> Path | None:
 
 
 def _runtime_ticket_dir(root: Path) -> Path:
-    return root / DIR_WORKFLOW / DIR_RUNTIME / DIR_CURSOR_SHELL
+    return root / DIR_WORKFLOW / DIR_RUNTIME / DIR_SHELL_TICKETS
+
+
+def _pending_shell_command(
+    hook_input: dict[str, Any],
+) -> tuple[str, dict[str, Any] | None]:
+    command = _string_value(hook_input.get("command"))
+    if command:
+        return command, SHELL_EVENT_RESPONSE
+    for key in TOOL_INPUT_KEYS:
+        tool_input = hook_input.get(key)
+        if not isinstance(tool_input, dict):
+            continue
+        command = _string_value(tool_input.get("command"))
+        if command:
+            return command, None
+    return "", None
+
+
+def _host_platform_name() -> str | None:
+    for part in reversed(Path(sys.argv[0]).parts):
+        if part.startswith(".") and part not in (".", "..") and len(part) > 1:
+            return part[1:]
+    return None
 
 
 def _load_active_task_resolver(root: Path):
@@ -118,6 +158,8 @@ def _write_ticket(
     root: Path,
     hook_input: dict[str, Any],
     context_key: str,
+    command: str,
+    platform_name: str | None,
     subcommands: list[dict[str, str]],
 ) -> None:
     now = time.time()
@@ -125,19 +167,19 @@ def _write_ticket(
     ticket_dir.mkdir(parents=True, exist_ok=True)
     _cleanup_expired_tickets(ticket_dir, now)
 
-    command = _string_value(hook_input.get("command")) or ""
     digest = hashlib.sha256(
         f"{context_key}\0{command}\0{now}".encode("utf-8"),
     ).hexdigest()[:16]
     ticket_path = ticket_dir / f"{int(now * 1000)}-{digest}.json"
 
     payload = {
-        "platform": "cursor",
+        "platform": platform_name,
         "context_key": context_key,
         "conversation_id": _string_value(hook_input.get("conversation_id")),
         "session_id": _string_value(hook_input.get("session_id")),
         "generation_id": _string_value(hook_input.get("generation_id")),
-        "cwd": _string_value(hook_input.get("cwd")),
+        "cwd": str(root),
+        "host_cwd": _string_value(hook_input.get("cwd")),
         "command": command,
         "subcommands": subcommands,
         "created_at_epoch": now,
@@ -160,30 +202,31 @@ def main() -> int:
     if not isinstance(hook_input, dict):
         hook_input = {}
 
-    command = _string_value(hook_input.get("command")) or ""
+    command, response = _pending_shell_command(hook_input)
     subcommands = _extract_task_subcommands(command)
     if not subcommands:
         return 0
 
-    cwd = Path(_string_value(hook_input.get("cwd")) or os.getcwd())
-    root = _find_trellis_root(cwd)
+    root = _resolve_trellis_root(hook_input)
     if root is None:
         return 0
 
     if not _has_context_identity(hook_input):
         return 0
 
+    platform_name = _host_platform_name()
     resolve_context_key = _load_active_task_resolver(root)
-    context_key = resolve_context_key(hook_input, platform="cursor")
+    context_key = resolve_context_key(hook_input, platform=platform_name)
     if not context_key:
         return 0
 
     try:
-        _write_ticket(root, hook_input, context_key, subcommands)
+        _write_ticket(root, hook_input, context_key, command, platform_name, subcommands)
     except OSError:
         return 0
 
-    print(json.dumps({"permission": "allow"}, ensure_ascii=False))
+    if response is not None:
+        print(json.dumps(response, ensure_ascii=False))
     return 0
 
 

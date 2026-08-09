@@ -96,10 +96,7 @@ def _detect_platform(input_data: dict) -> str | None:
     if isinstance(input_data.get("cursor_version"), str):
         return "cursor"
     env_map = {
-        # ZCode may set both ZCODE_PROJECT_DIR and CLAUDE_PROJECT_DIR; check
-        # ZCODE first so ZCode sessions aren't misdetected as claude.
         "ZCODE_PROJECT_DIR": "zcode",
-        "CLAUDE_PROJECT_DIR": "claude",
         "CURSOR_PROJECT_DIR": "cursor",
         "CODEBUDDY_PROJECT_DIR": "codebuddy",
         "FACTORY_PROJECT_DIR": "droid",
@@ -108,6 +105,7 @@ def _detect_platform(input_data: dict) -> str | None:
         "KIRO_PROJECT_DIR": "kiro",
         "COPILOT_PROJECT_DIR": "copilot",
         "TRAE_PROJECT_DIR": "trae",
+        "CLAUDE_PROJECT_DIR": "claude",
     }
     for env_name, platform in env_map.items():
         if os.environ.get(env_name):
@@ -412,10 +410,13 @@ def main() -> int:
 
     data = _load_hook_input()
 
-    cwd_str = data.get("cwd") or os.getcwd()
-    cwd = Path(cwd_str)
-
-    root = find_trellis_root(cwd)
+    root = None
+    for candidate in (data.get("cwd"), os.getcwd()):
+        if not isinstance(candidate, str) or not candidate:
+            continue
+        root = find_trellis_root(Path(candidate))
+        if root is not None:
+            break
     if root is None:
         return 0  # not a Trellis project
 

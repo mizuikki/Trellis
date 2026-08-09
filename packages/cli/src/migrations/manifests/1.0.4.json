@@ -1,0 +1,9 @@
+{
+  "version": "1.0.4",
+  "description": "Selective upstream v0.6.14 adaptation: native Pi session isolation, archived-context validation, hook identity fixes, unified platform configurators, complete memory recall with Grok, and release branch safety.",
+  "breaking": false,
+  "recommendMigrate": false,
+  "changelog": "**Features:**\n- feat(mem): recover complete conversations across compaction and add Grok session discovery\n\n**Bug Fixes:**\n- fix(pi): isolate task context by native session identity and prevent normalized-ID collisions\n- fix(tasks): validate exact archived-task context references without permitting path escape\n- fix(hooks): deduplicate session environment exports and bridge verified shell identities across supported hosts\n- fix(release): reject invalid release branches and verify pushed tags are reachable\n\n**Maintenance:**\n- refactor(configurators): derive init and update output from one managed-file inventory\n- chore(templates): remove unused Codex skill copies and loader",
+  "migrations": [],
+  "notes": "Non-breaking fork release. Run `trellis update` to refresh scripts and templates. No migration actions or upstream release manifests are included."
+}

@@ -39,6 +39,11 @@ pre-release staging sweep, bumps both package manifests atomically, verifies
 their equality, and can create a local Git tag. It must not add package-registry
 checks or publication steps.
 
+Stable releases (`patch`, `minor`, `major`, and `promote`) must run from
+`main`. Prereleases (`beta` and `rc`) must run from a named non-`main` branch.
+The script pushes `HEAD` explicitly to that same branch and verifies that the
+new tag is reachable from the corresponding remote branch before succeeding.
+
 The `.trellis/` exclusion is required: repository dogfood state, task files,
 workspace drafts, and runtime artifacts must never be swept into a release
 commit.
@@ -78,5 +83,20 @@ impact in `UPSTREAM_SYNC.md`.
   channel reliability, bounded Git probes, UTF-8 hook stdin, tracked platform
   ownership, and Python 3.9 CI. Fork context, release, and topology contracts
   remain authoritative.
+- Root dogfood version, template hashes, and config remain a separate
+  post-release deployment step.
+
+### v0.6.14 boundary → fork `1.0.4`
+
+- Upstream tag `v0.6.14` (`18c028c2`) is provenance only; all 29 commits after
+  `v0.6.11` are dispositioned in the task assessment ledger.
+- Fork packages advance together to `1.0.4`; Core remains `workspace:*`.
+- Author non-breaking, no-action `1.0.4.json`; do not import upstream
+  `0.6.12`, `0.6.13`, `0.6.14`, or `0.7.0-beta.2` manifests.
+- Accepted behavior includes native Pi session isolation, archived-context
+  validation, verified hook identities, single-inventory configurators,
+  complete memory recall with Grok, and release branch safety. Upstream assets,
+  task/workspace records, dogfood metadata, docs-site, packages, and release
+  topology remain excluded.
 - Root dogfood version, template hashes, and config remain a separate
   post-release deployment step.
