@@ -3,7 +3,7 @@
   "name": "dogfood-upgrade-1-0-4",
   "title": "Upgrade root dogfood deployment to 1.0.4",
   "description": "Upgrade the root self-hosted deployment from 1.0.3 to 1.0.4 through the reviewed dogfood preview/apply workflow.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": "cli",
