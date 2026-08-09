@@ -68,7 +68,82 @@ function runSubagentContextProbe(
   );
 }
 
+function runHookIdentityProbe(
+  hookName: "inject-subagent-context.py" | "session-start.py",
+  vendorEnv: string,
+): { platform: string | null; projectDir: string | null; vendorRoot: string } {
+  const root = mkdtempSync(join(tmpdir(), "trellis-hook-identity-"));
+  const hook = getSharedHookScripts().find(
+    (candidate) => candidate.name === hookName,
+  );
+  if (!hook) throw new Error(`${hookName} template is missing`);
+  const hookPath = join(root, hookName);
+  writeFileSync(hookPath, hook.content);
+  const vendorRoot = join(root, "vendor-project");
+  const claudeRoot = join(root, "claude-project");
+  const projectDirEnvKeys = [
+    "ZCODE_PROJECT_DIR",
+    "CLAUDE_PROJECT_DIR",
+    "CURSOR_PROJECT_DIR",
+    "CODEBUDDY_PROJECT_DIR",
+    "FACTORY_PROJECT_DIR",
+    "GEMINI_PROJECT_DIR",
+    "QODER_PROJECT_DIR",
+    "KIRO_PROJECT_DIR",
+    "COPILOT_PROJECT_DIR",
+    "TRAE_PROJECT_DIR",
+  ] as const;
+  const env: NodeJS.ProcessEnv = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !projectDirEnvKeys.includes(key as (typeof projectDirEnvKeys)[number]),
+    ),
+  );
+  env.CLAUDE_PROJECT_DIR = claudeRoot;
+  env[vendorEnv] = vendorRoot;
+  const python = process.platform === "win32" ? "python" : "python3";
+  const output = execFileSync(
+    python,
+    [
+      "-c",
+      [
+        "import importlib.util, json, sys",
+        "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+        "module = importlib.util.module_from_spec(spec)",
+        "sys.modules[spec.name] = module",
+        "spec.loader.exec_module(module)",
+        "project_dir = module._project_dir_from_environment() if hasattr(module, '_project_dir_from_environment') else None",
+        "print(json.dumps({'platform': module._detect_platform({}), 'projectDir': str(project_dir) if project_dir else None}))",
+      ].join("; "),
+      hookPath,
+    ],
+    { encoding: "utf8", env },
+  );
+  return {
+    ...(JSON.parse(output) as { platform: string | null; projectDir: string | null }),
+    vendorRoot,
+  };
+}
+
 describe("shared-hooks capability table", () => {
+  it.each([
+    ["CODEBUDDY_PROJECT_DIR", "codebuddy"],
+    ["FACTORY_PROJECT_DIR", "droid"],
+    ["KIRO_PROJECT_DIR", "kiro"],
+  ])(
+    "prefers %s over the shared Claude compatibility alias",
+    (vendorEnv, platform) => {
+      const subagent = runHookIdentityProbe(
+        "inject-subagent-context.py",
+        vendorEnv,
+      );
+      expect(subagent.platform).toBe(platform);
+
+      const sessionStart = runHookIdentityProbe("session-start.py", vendorEnv);
+      expect(sessionStart.platform).toBe(platform);
+      expect(sessionStart.projectDir).toBe(sessionStart.vendorRoot);
+    },
+  );
+
   it("every capability-table entry names a real shared-hook file", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
     for (const [platform, hooks] of Object.entries(

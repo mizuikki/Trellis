@@ -43,6 +43,10 @@ Stable releases (`patch`, `minor`, `major`, and `promote`) must run from
 `main`. Prereleases (`beta` and `rc`) must run from a named non-`main` branch.
 The script pushes `HEAD` explicitly to that same branch and verifies that the
 new tag is reachable from the corresponding remote branch before succeeding.
+Branch names, tags, versions, and other runtime-derived Git arguments must be
+passed through `execFileSync` argument arrays, never interpolated into commands
+executed by a shell. Tests must include a legal branch name containing shell
+metacharacters as well as detached, wrong-stable, and wrong-prerelease cases.
 
 The `.trellis/` exclusion is required: repository dogfood state, task files,
 workspace drafts, and runtime artifacts must never be swept into a release

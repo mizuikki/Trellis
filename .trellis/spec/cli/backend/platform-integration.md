@@ -540,9 +540,16 @@ Context-key precedence for hook-capable platforms:
 3. Cursor IDE `conversation_id` / `conversationId` / `conversationID`.
 4. `transcript_path` / `transcriptPath` / `transcript` when non-empty.
 5. Platform-native session environment variables only when the AI host exports
-   them to shell commands, such as `CODEX_SESSION_ID`, `CODEX_THREAD_ID`,
-   `CLAUDE_SESSION_ID`, `OPENCODE_RUN_ID`, `CURSOR_SESSION_ID`, or
-   `PI_SESSION_ID`.
+   them to shell commands. Verified keys are `CLAUDE_CODE_SESSION_ID`,
+   `CODEX_THREAD_ID`, `GEMINI_SESSION_ID`, `QODER_SESSION_ID`,
+   `KIRO_SESSION_ID`, `COPILOT_SESSION_ID` / `COPILOT_SESSIONID`,
+   `SNOW_SESSION_ID`, and ZCode's documented Claude aliases.
+
+Several hosts export `CLAUDE_PROJECT_DIR` as a compatibility alias. Every
+shared hook must inspect vendor project-root keys such as
+`CODEBUDDY_PROJECT_DIR`, `FACTORY_PROJECT_DIR`, and `KIRO_PROJECT_DIR` before
+that shared alias, both when detecting the platform and when selecting the
+repository root.
 
 Cursor IDE may send `transcript_path: null`; this must not prevent session
 scoping when `session_id` or `conversation_id` is present. OpenCode uses
@@ -564,11 +571,13 @@ emits the PowerShell prefix, while `win32` with each supported POSIX-shell
 signal emits the `export` prefix. Existing explicit-assignment dedupe tests
 must continue to cover POSIX, `env ... TRELLIS_CONTEXT_ID=...`, and PowerShell
 forms.
-Cursor must use `beforeShellExecution` as the shell bridge. The hook writes a
-short-lived `.trellis/.runtime/cursor-shell/*.json` ticket containing the
-`conversation_id`-derived context key for matching `task.py start/current/finish`
-commands. `task.py` may consume that ticket only when no native session env
-exists and exactly one fresh matching ticket is present.
+Shell hosts without a reliable command-env bridge use the shared pre-tool hook
+to write a short-lived `.trellis/.runtime/shell-tickets/*.json` ticket for
+matching `task.py start/current/finish` commands. The bridge covers Cursor,
+Gemini, Qoder, CodeBuddy, Droid, Trae, and ZCode; readers temporarily accept
+legacy `.trellis/.runtime/cursor-shell/` tickets. `task.py` may consume a ticket
+only when it belongs to the same repository, is fresh, matches the subcommand,
+and resolves to exactly one context key.
 Pi Agent exposes its real session identity through the extension context, not
 through ordinary Bash environment. The generated `.pi/extensions/trellis/index.ts`
 extension must read `ctx.sessionManager.getSessionId()`, derive the same

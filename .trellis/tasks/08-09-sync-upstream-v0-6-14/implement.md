@@ -62,13 +62,13 @@
 | --- | --- |
 | I-001 | `v0.6.11..FETCH_HEAD` contains 29 commits; every short SHA is present in the assessment ledger. |
 | I-002 | Pi/archive focused suite: 32 tests passed; Pi and task-context twins are byte-identical. |
-| I-003 | Hook/session focused suite: 399 tests passed; active-task twins match and changed Python hooks compile. |
+| I-003 | Post-review fix verified: CodeBuddy, Droid, and Kiro vendor roots win over the Claude alias in both shared hook paths; focused hook/regression tests passed. |
 | I-004 | Codex/template focused suite: 406 tests passed; dead Codex skill directory is absent. |
 | I-005 | Configurator focused suite: 183 tests passed; CLI typecheck passed. |
 | I-006 | Core memory focused suite: 120 tests passed; CLI memory integration: 28 tests passed; Core typecheck passed. |
-| I-007 | `release.js` syntax check passed; fork package filter and `.trellis` staging exclusion remain; branch push and reachability guards are present. |
+| I-007 | Post-review fix verified: runtime-derived Git refs use argument-array execution; four branch-policy/injection tests passed. |
 | I-008 | Version preflight passed at `1.0.4`; manifest registry suite: 29 tests passed; provenance and exclusion checks passed. |
-| I-009 | Root lint, Python lint, Python 3.9 compilation, typecheck, build, and tests passed (Core 344 passed/1 skipped; CLI 1614 passed). Twin, topology, version, provenance, conflict-marker, changed-path ledger, and `git diff --check` audits passed. |
+| I-009 | Post-review full gates passed: root lint, Python lint/3.9 compilation, typecheck, build, Core 344 passed/1 skipped, and CLI 1621 passed. Twin, topology, version, provenance, conflict-marker, and `git diff --check` audits remain green. |
 
 ## Validation
 

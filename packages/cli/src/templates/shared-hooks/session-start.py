@@ -259,6 +259,27 @@ def _detect_platform(input_data: dict) -> str | None:
     return None
 
 
+def _project_dir_from_environment() -> Path | None:
+    project_dir_env_vars = (
+        "QODER_PROJECT_DIR",
+        "CODEBUDDY_PROJECT_DIR",
+        "FACTORY_PROJECT_DIR",
+        "CURSOR_PROJECT_DIR",
+        "GEMINI_PROJECT_DIR",
+        "KIRO_PROJECT_DIR",
+        "COPILOT_PROJECT_DIR",
+        "TRAE_PROJECT_DIR",
+        "ZCODE_PROJECT_DIR",
+        # Compatibility alias used by several hosts; check vendor keys first.
+        "CLAUDE_PROJECT_DIR",
+    )
+    for var in project_dir_env_vars:
+        value = os.environ.get(var)
+        if value:
+            return Path(_normalize_windows_shell_path(value)).resolve()
+    return None
+
+
 def _resolve_context_key(trellis_dir: Path, input_data: dict) -> str | None:
     scripts_dir = trellis_dir / "scripts"
     if str(scripts_dir) not in sys.path:
@@ -802,25 +823,8 @@ def main():
     except (json.JSONDecodeError, ValueError):
         hook_input = {}
 
-    # Try platform-specific env vars, hook cwd, fallback to cwd
-    project_dir_env_vars = [
-        "CLAUDE_PROJECT_DIR",
-        "QODER_PROJECT_DIR",
-        "CODEBUDDY_PROJECT_DIR",
-        "FACTORY_PROJECT_DIR",
-        "CURSOR_PROJECT_DIR",
-        "GEMINI_PROJECT_DIR",
-        "KIRO_PROJECT_DIR",
-        "COPILOT_PROJECT_DIR",
-        "TRAE_PROJECT_DIR",
-        "ZCODE_PROJECT_DIR",
-    ]
-    project_dir = None
-    for var in project_dir_env_vars:
-        val = os.environ.get(var)
-        if val:
-            project_dir = Path(_normalize_windows_shell_path(val)).resolve()
-            break
+    # Try platform-specific env vars, hook cwd, fallback to cwd.
+    project_dir = _project_dir_from_environment()
     if project_dir is None:
         candidates = [hook_input.get("cwd"), os.getcwd()]
         for candidate in candidates:

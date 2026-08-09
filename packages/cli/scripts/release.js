@@ -7,7 +7,7 @@
  *   tests -> pre-release commit -> synchronized bump
  *   -> version check -> version commit -> tag -> push
  */
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,8 +37,17 @@ function run(command, options = {}) {
   });
 }
 
-function output(command, options = {}) {
-  return execSync(command, {
+function runFile(command, args, options = {}) {
+  execFileSync(command, args, {
+    cwd: options.cwd ?? CLI_DIR,
+    env: process.env,
+    stdio: options.capture ? ["pipe", "pipe", "pipe"] : "inherit",
+    encoding: "utf-8",
+  });
+}
+
+function outputFile(command, args, options = {}) {
+  return execFileSync(command, args, {
     cwd: options.cwd ?? CLI_DIR,
     env: process.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -61,7 +70,7 @@ function hasGitDiff() {
 const PRERELEASE_TYPES = new Set(["beta", "rc"]);
 
 function currentBranch() {
-  return output("git rev-parse --abbrev-ref HEAD");
+  return outputFile("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
 }
 
 function assertBranchMatchesType(type, branch) {
@@ -85,9 +94,11 @@ function assertBranchMatchesType(type, branch) {
 function assertPushLanded(branch, tag) {
   run("git fetch origin --quiet");
   try {
-    run(`git merge-base --is-ancestor "${tag}" "origin/${branch}"`, {
-      capture: true,
-    });
+    runFile(
+      "git",
+      ["merge-base", "--is-ancestor", tag, `origin/${branch}`],
+      { capture: true },
+    );
   } catch {
     fail(
       `tag ${tag} is not reachable from origin/${branch} after push. ` +
@@ -118,12 +129,12 @@ function main() {
     run("git commit -m 'chore: pre-release updates'");
   }
 
-  const version = output(`node scripts/bump-versions.js ${type}`);
+  const version = outputFile("node", ["scripts/bump-versions.js", type]);
   run("node scripts/release-preflight.js check-versions");
   run("git add package.json ../core/package.json");
-  run(`git commit -m "${version}"`);
-  run(`git tag "v${version}"`);
-  run(`git push origin "HEAD:${branch}" --tags`);
+  runFile("git", ["commit", "-m", version]);
+  runFile("git", ["tag", `v${version}`]);
+  runFile("git", ["push", "origin", `HEAD:${branch}`, "--tags"]);
   assertPushLanded(branch, `v${version}`);
 }
 
