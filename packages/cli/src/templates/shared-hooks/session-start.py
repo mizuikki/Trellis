@@ -220,10 +220,7 @@ def _detect_platform(input_data: dict) -> str | None:
     if isinstance(input_data.get("cursor_version"), str):
         return "cursor"
     env_map = {
-        # ZCode may set both ZCODE_PROJECT_DIR and CLAUDE_PROJECT_DIR; check
-        # ZCODE first so ZCode sessions aren't misdetected as claude.
         "ZCODE_PROJECT_DIR": "zcode",
-        "CLAUDE_PROJECT_DIR": "claude",
         "CURSOR_PROJECT_DIR": "cursor",
         "CODEBUDDY_PROJECT_DIR": "codebuddy",
         "FACTORY_PROJECT_DIR": "droid",
@@ -232,6 +229,8 @@ def _detect_platform(input_data: dict) -> str | None:
         "KIRO_PROJECT_DIR": "kiro",
         "COPILOT_PROJECT_DIR": "copilot",
         "TRAE_PROJECT_DIR": "trae",
+        # Compatibility alias used by several hosts; check vendor keys first.
+        "CLAUDE_PROJECT_DIR": "claude",
     }
     for env_name, platform in env_map.items():
         if os.environ.get(env_name):
@@ -260,6 +259,27 @@ def _detect_platform(input_data: dict) -> str | None:
     return None
 
 
+def _project_dir_from_environment() -> Path | None:
+    project_dir_env_vars = (
+        "QODER_PROJECT_DIR",
+        "CODEBUDDY_PROJECT_DIR",
+        "FACTORY_PROJECT_DIR",
+        "CURSOR_PROJECT_DIR",
+        "GEMINI_PROJECT_DIR",
+        "KIRO_PROJECT_DIR",
+        "COPILOT_PROJECT_DIR",
+        "TRAE_PROJECT_DIR",
+        "ZCODE_PROJECT_DIR",
+        # Compatibility alias used by several hosts; check vendor keys first.
+        "CLAUDE_PROJECT_DIR",
+    )
+    for var in project_dir_env_vars:
+        value = os.environ.get(var)
+        if value:
+            return Path(_normalize_windows_shell_path(value)).resolve()
+    return None
+
+
 def _resolve_context_key(trellis_dir: Path, input_data: dict) -> str | None:
     scripts_dir = trellis_dir / "scripts"
     if str(scripts_dir) not in sys.path:
@@ -282,11 +302,27 @@ def _persist_context_key_for_bash(context_key: str | None) -> None:
     env_file = os.environ.get("CLAUDE_ENV_FILE")
     if not env_file:
         return
+    export_line = f"export TRELLIS_CONTEXT_ID={shlex.quote(context_key)}"
     try:
+        if _last_context_key_export(env_file) == export_line:
+            return
         with open(env_file, "a", encoding="utf-8") as handle:
-            handle.write(f"export TRELLIS_CONTEXT_ID={shlex.quote(context_key)}\n")
+            handle.write(f"{export_line}\n")
     except OSError:
         pass  # Optional shell bridge; keep session-start non-fatal.
+
+
+def _last_context_key_export(env_file: str) -> str | None:
+    last_export = None
+    try:
+        with open(env_file, "r", encoding="utf-8", errors="replace") as handle:
+            for raw_line in handle:
+                stripped = raw_line.strip()
+                if stripped.startswith("export TRELLIS_CONTEXT_ID="):
+                    last_export = stripped
+    except FileNotFoundError:
+        return None
+    return last_export
 
 
 def _resolve_active_task(trellis_dir: Path, input_data: dict):
@@ -787,27 +823,26 @@ def main():
     except (json.JSONDecodeError, ValueError):
         hook_input = {}
 
-    # Try platform-specific env vars, hook cwd, fallback to cwd
-    project_dir_env_vars = [
-        "CLAUDE_PROJECT_DIR",
-        "QODER_PROJECT_DIR",
-        "CODEBUDDY_PROJECT_DIR",
-        "FACTORY_PROJECT_DIR",
-        "CURSOR_PROJECT_DIR",
-        "GEMINI_PROJECT_DIR",
-        "KIRO_PROJECT_DIR",
-        "COPILOT_PROJECT_DIR",
-        "TRAE_PROJECT_DIR",
-        "ZCODE_PROJECT_DIR",
-    ]
-    project_dir = None
-    for var in project_dir_env_vars:
-        val = os.environ.get(var)
-        if val:
-            project_dir = Path(_normalize_windows_shell_path(val)).resolve()
-            break
+    try:
+        process_cwd = os.getcwd()
+    except OSError:
+        process_cwd = None
+
+    # Try platform-specific env vars, hook cwd, fallback to cwd.
+    project_dir = _project_dir_from_environment()
     if project_dir is None:
-        project_dir = Path(_normalize_windows_shell_path(hook_input.get("cwd", "."))).resolve()
+        candidates = [hook_input.get("cwd"), process_cwd]
+        for candidate in candidates:
+            if not isinstance(candidate, str) or not candidate:
+                continue
+            resolved = Path(_normalize_windows_shell_path(candidate)).resolve()
+            if (resolved / ".trellis").is_dir():
+                project_dir = resolved
+                break
+    if project_dir is None and process_cwd:
+        project_dir = Path(process_cwd).resolve()
+    if project_dir is None:
+        return
 
     trellis_dir = project_dir / ".trellis"
     context_key = _resolve_context_key(trellis_dir, hook_input)

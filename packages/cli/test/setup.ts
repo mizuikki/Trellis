@@ -3,6 +3,7 @@
 // instead of picking up whatever the dev's terminal happens to export.
 delete process.env.TRELLIS_CONTEXT_ID;
 delete process.env.OPENCODE_RUN_ID;
+delete process.env.CLAUDE_ENV_FILE;
 
 // Strip *_PROJECT_DIR vars: shared-hooks/session-start.py prefers them over
 // JSON cwd / process cwd, so a dev running tests inside a Claude Code /

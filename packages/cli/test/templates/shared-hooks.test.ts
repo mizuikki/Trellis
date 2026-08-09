@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -68,7 +68,177 @@ function runSubagentContextProbe(
   );
 }
 
+function runHookIdentityProbe(
+  hookName: "inject-subagent-context.py" | "session-start.py",
+  vendorEnv: string,
+): { platform: string | null; projectDir: string | null; vendorRoot: string } {
+  const root = mkdtempSync(join(tmpdir(), "trellis-hook-identity-"));
+  const hook = getSharedHookScripts().find(
+    (candidate) => candidate.name === hookName,
+  );
+  if (!hook) throw new Error(`${hookName} template is missing`);
+  const hookPath = join(root, hookName);
+  writeFileSync(hookPath, hook.content);
+  const vendorRoot = join(root, "vendor-project");
+  const claudeRoot = join(root, "claude-project");
+  const projectDirEnvKeys = [
+    "ZCODE_PROJECT_DIR",
+    "CLAUDE_PROJECT_DIR",
+    "CURSOR_PROJECT_DIR",
+    "CODEBUDDY_PROJECT_DIR",
+    "FACTORY_PROJECT_DIR",
+    "GEMINI_PROJECT_DIR",
+    "QODER_PROJECT_DIR",
+    "KIRO_PROJECT_DIR",
+    "COPILOT_PROJECT_DIR",
+    "TRAE_PROJECT_DIR",
+  ] as const;
+  const env: NodeJS.ProcessEnv = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !projectDirEnvKeys.includes(key as (typeof projectDirEnvKeys)[number]),
+    ),
+  );
+  env.CLAUDE_PROJECT_DIR = claudeRoot;
+  env[vendorEnv] = vendorRoot;
+  const python = process.platform === "win32" ? "python" : "python3";
+  const output = execFileSync(
+    python,
+    [
+      "-c",
+      [
+        "import importlib.util, json, sys",
+        "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+        "module = importlib.util.module_from_spec(spec)",
+        "sys.modules[spec.name] = module",
+        "spec.loader.exec_module(module)",
+        "project_dir = module._project_dir_from_environment() if hasattr(module, '_project_dir_from_environment') else None",
+        "print(json.dumps({'platform': module._detect_platform({}), 'projectDir': str(project_dir) if project_dir else None}))",
+      ].join("; "),
+      hookPath,
+    ],
+    { encoding: "utf8", env },
+  );
+  return {
+    ...(JSON.parse(output) as { platform: string | null; projectDir: string | null }),
+    vendorRoot,
+  };
+}
+
+function runShellHostPlatformProbe(parts: string[]): string | null {
+  const root = mkdtempSync(join(tmpdir(), "trellis-shell-host-"));
+  try {
+    const hook = getSharedHookScripts().find(
+      (candidate) => candidate.name === "inject-shell-session-context.py",
+    );
+    if (!hook) throw new Error("inject-shell-session-context.py template is missing");
+    const hookPath = join(root, ...parts, hook.name);
+    mkdirSync(dirname(hookPath), { recursive: true });
+    writeFileSync(hookPath, hook.content);
+    const python = process.platform === "win32" ? "python" : "python3";
+    const output = execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import importlib.util, json, sys",
+          "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+          "module = importlib.util.module_from_spec(spec)",
+          "sys.modules[spec.name] = module",
+          "spec.loader.exec_module(module)",
+          "sys.argv[0] = sys.argv[1]",
+          "print(json.dumps(module._host_platform_name()))",
+        ].join("; "),
+        hookPath,
+      ],
+      { encoding: "utf8" },
+    );
+    return JSON.parse(output) as string | null;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runDeletedCwdProbe(
+  hookName:
+    | "inject-subagent-context.py"
+    | "inject-workflow-state.py"
+    | "session-start.py",
+  invocation: string,
+): void {
+  const root = mkdtempSync(join(tmpdir(), "trellis-deleted-cwd-"));
+  try {
+    const hook = getSharedHookScripts().find(
+      (candidate) => candidate.name === hookName,
+    );
+    if (!hook) throw new Error(`${hookName} template is missing`);
+    const hookPath = join(root, hookName);
+    writeFileSync(hookPath, hook.content);
+    const python = process.platform === "win32" ? "python" : "python3";
+    execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import importlib.util, io, sys",
+          "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+          "module = importlib.util.module_from_spec(spec)",
+          "sys.modules[spec.name] = module",
+          "spec.loader.exec_module(module)",
+          "module.os.getcwd = lambda: (_ for _ in ()).throw(OSError('deleted cwd'))",
+          invocation,
+        ].join("; "),
+        hookPath,
+      ],
+      { encoding: "utf8" },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe("shared-hooks capability table", () => {
+  it("derives shell-ticket identity only from known host directories", () => {
+    expect(runShellHostPlatformProbe([".cursor", "hooks", ".venv", "bin"])).toBe(
+      "cursor",
+    );
+    expect(runShellHostPlatformProbe([".factory", "hooks"])).toBe("droid");
+    expect(runShellHostPlatformProbe([".local", "hooks"])).toBeNull();
+  });
+
+  it("fails open when the process working directory was deleted", () => {
+    runDeletedCwdProbe(
+      "inject-subagent-context.py",
+      "module._handle_codex_subagent_start({'hook_event_name': 'SubagentStart', 'agent_type': 'trellis-research', 'session_id': 'parent'}); module.sys.stdin = io.StringIO('{\"tool_name\":\"Task\",\"tool_input\":{\"subagent_type\":\"trellis-research\",\"prompt\":\"x\"}}'); module.main()",
+    );
+    runDeletedCwdProbe(
+      "inject-workflow-state.py",
+      "module._load_hook_input = lambda: {}; assert module.main() == 0",
+    );
+    runDeletedCwdProbe(
+      "session-start.py",
+      "module._project_dir_from_environment = lambda: None; module.sys.stdin = io.StringIO('{}'); assert module.main() is None",
+    );
+  });
+
+  it.each([
+    ["CODEBUDDY_PROJECT_DIR", "codebuddy"],
+    ["FACTORY_PROJECT_DIR", "droid"],
+    ["KIRO_PROJECT_DIR", "kiro"],
+  ])(
+    "prefers %s over the shared Claude compatibility alias",
+    (vendorEnv, platform) => {
+      const subagent = runHookIdentityProbe(
+        "inject-subagent-context.py",
+        vendorEnv,
+      );
+      expect(subagent.platform).toBe(platform);
+
+      const sessionStart = runHookIdentityProbe("session-start.py", vendorEnv);
+      expect(sessionStart.platform).toBe(platform);
+      expect(sessionStart.projectDir).toBe(sessionStart.vendorRoot);
+    },
+  );
+
   it("every capability-table entry names a real shared-hook file", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
     for (const [platform, hooks] of Object.entries(
@@ -134,17 +304,23 @@ describe("shared-hooks capability table", () => {
     expect(SHARED_HOOKS_BY_PLATFORM.copilot).not.toContain("session-start.py");
   });
 
-  it("inject-shell-session-context.py goes to Cursor only", () => {
+  it("inject-shell-session-context.py goes to pre-shell-capable platforms", () => {
+    const expected = new Set([
+      "cursor",
+      "gemini",
+      "qoder",
+      "codebuddy",
+      "droid",
+      "trae",
+      "zcode",
+    ]);
     for (const [platform, hooks] of Object.entries(
       SHARED_HOOKS_BY_PLATFORM,
     )) {
       const has = hooks.includes("inject-shell-session-context.py");
-      if (platform === "cursor") expect(has).toBe(true);
-      else
-        expect(
-          has,
-          `${platform} declares inject-shell-session-context.py but does not use Cursor beforeShellExecution`,
-        ).toBe(false);
+      expect(has, `${platform} shell-ticket capability`).toBe(
+        expected.has(platform),
+      );
     }
   });
 
@@ -167,6 +343,7 @@ describe("shared-hooks capability table", () => {
     expect([...SHARED_HOOKS_BY_PLATFORM.zcode].sort()).toEqual(
       [
         "inject-subagent-context.py",
+        "inject-shell-session-context.py",
         "inject-workflow-state.py",
         "session-start.py",
       ].sort(),

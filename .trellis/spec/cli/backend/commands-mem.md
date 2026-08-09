@@ -159,9 +159,8 @@ merges results sorted by `updated ?? created` descending; the same module's
   - Assistant turns: `type === "assistant"` AND `message.role === "assistant"`
     AND `content` is array of blocks; only `block.type === "text"` blocks kept.
     `thinking` and `tool_use` blocks dropped wholesale.
-  - **Compaction**: when a `user` event has `isCompactSummary === true`, all
-    pre-compact turns are discarded and replaced with a single synthetic
-    `[compact summary]\n<text>` user turn.
+  - **Compaction**: an `isCompactSummary` event emits a marker turn while the
+    persisted pre-compaction dialogue remains available for full recall.
 
 ### Codex
 
@@ -178,10 +177,25 @@ merges results sorted by `updated ?? created` descending; the same module's
     `system`).
   - Each `payload.content[]` part is kept iff `type` is `input_text` or
     `output_text`. Other types ignored.
-  - **Compaction**: a top-level `type: "compacted"` event carries
-    `payload.replacement_history[]` — each item with `type === "message"`
-    becomes a synthetic `[compact]\n<text>` turn, and prior turns are
-    discarded.
+  - **Compaction**: a top-level `type: "compacted"` event emits a marker and
+    recovers `replacement_history[]` without discarding persisted dialogue.
+    Occurrence-aware deduplication removes replay copies without collapsing
+    legitimate repeated turns.
+
+### Grok
+
+- **Layout**: `~/.grok/sessions/<url-encoded-cwd>/<session-id>/chat_history.jsonl`
+  with sibling `summary.json`; no SQLite or native dependency is used.
+- **Cleaning**: keep non-synthetic user text and assistant text; drop system,
+  reasoning, tool-result, and backend-tool records. Apply the shared injection
+  and bootstrap cleaning pipeline.
+- **Compaction**: `synthetic_reason: "compaction_meta"` becomes a marker. Grok
+  does not retain the earlier dialogue in `chat_history.jsonl`, so context and
+  extract return `grok-compaction-unrecoverable` warnings that point to the
+  rendered transcript directory.
+- **Phase**: parse `task.py create|start` from assistant
+  `run_terminal_command` calls. Wire Grok through list, projects, search,
+  context, extract, CLI filters, and JSON output like every other source.
 
 ### Pi Agent
 
@@ -223,10 +237,9 @@ export function collectPiTurnsAndEvents(s: MemSessionInfo): {
 - **Active branch**: Pi JSONL is tree-shaped. Build `id -> entry`, choose the
   last non-header entry in file order as the active leaf, then walk `parentId`
   to root. Never scan all rows linearly for dialogue/search.
-- **Compaction**: if the active path contains compactions, use the latest one:
-  emit `[compact summary]` first, then entries from `firstKeptEntryId` up to the
-  compaction entry, then entries after compaction. Discard older pre-compaction
-  entries and their `task.py` boundary events.
+- **Compaction**: preserve the full active branch, emit a marker at each
+  compaction boundary, and recover reachable persisted ancestors. Do not reset
+  dialogue or task-boundary events merely because the model context was cut.
 - **Cleaning**: keep user text, assistant `text` blocks, `custom_message` text,
   `[branch summary]`, and `[compact summary]`. Drop thinking, tool results,
   bash output, image payloads, and tool-call arguments from dialogue.
@@ -242,7 +255,7 @@ export function collectPiTurnsAndEvents(s: MemSessionInfo): {
 | Malformed JSONL row or unknown entry type            | Skip silently                                       |
 | Header has unknown cwd under `--cwd` scope           | Drop the session                                    |
 | Abandoned branch contains matching text              | `search` / `extract` must not include it            |
-| Discarded pre-compaction text contains matching text | `search` / `extract` must not include it            |
+| Pre-compaction text contains matching text           | `search` / `extract` includes the original turn once |
 | `--phase brainstorm` has no Pi `task.py` boundary    | Shared no-boundary warning + full dialogue fallback |
 | `--phase implement` has no Pi `task.py` boundary     | Shared no-boundary warning + empty result           |
 
@@ -415,9 +428,9 @@ Before any search or display, raw turn text passes through:
    - `originalLength > 4000` AND `cleaned` begins with `<INSTRUCTIONS>` (case
      insensitive). The size threshold avoids false-dropping a tiny user reply
      that happens to start with `<INSTRUCTIONS>`.
-3. **Compaction handling** — Claude `isCompactSummary` and Codex `compacted`
-   events both reset accumulated turns and replace them with synthetic
-   `[compact …]` markers (see platform sections above).
+3. **Compaction handling** — emit marker turns without treating context-window
+   compaction as deletion of persisted conversation history. Recovered replay
+   copies are deduplicated occurrence by occurrence.
 
 ### Why the pipeline matters for search
 
@@ -778,6 +791,7 @@ machine-readable stdout used by `--json` consumers.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude   | Native — boundary detection on `tool_use` (Bash) blocks in raw JSONL                                                                        |
 | Codex    | Native — boundary detection on `function_call` events whose `name` is `exec_command` or `shell` (Codex's Bash twin)                         |
+| Grok     | Native — `run_terminal_command` calls; unrecoverable pre-compaction history produces a structured warning                            |
 | Pi       | Native — boundary detection on assistant `toolCall` blocks named `bash` / `shell` and `bashExecution.command` messages on the active branch |
 | ZCode    | Native — boundary detection on `part.data` Bash tool records after compaction has selected the effective dialogue                         |
 | OpenCode | Reader unavailable in 0.6.0-beta.4+ (returns empty + warning)                                                                               |
@@ -816,22 +830,12 @@ tracks shell-call events together. When adding a new boundary signal (e.g., for
 OpenCode once the reader returns), follow this pattern: read raw events in a
 single pass, do not consume the cleaned `DialogueTurn[]`.
 
-### Compaction resets task.py event list, not just turns
+### Compaction preserves persisted task boundaries
 
-Every per-platform collector must discard BOTH `turns` AND stale `events` when
-compaction changes the effective dialogue — `collectClaudeTurnsAndEvents` on
-Claude `isCompactSummary` events, `collectCodexTurnsAndEvents` on Codex
-top-level `type === "compacted"` events, and `collectPiTurnsAndEvents` when the
-latest active-path `compaction` drops entries before `firstKeptEntryId`.
-Pre-compact `task.py` events anchor to
-`turnIndex` values that index into the now-collapsed dialogue (replaced by
-a single `[compact summary]` / `[compact]` synthetic turn). Carrying them
-forward and pairing with post-compact `start` events would emit a window
-referencing dialogue that no longer exists. Symptom (if forgotten): a
-window with `startTurn` deep inside the post-compact region but labeled
-with a stale slug from the pre-compact task. Fix: any new boundary
-detector that mutates or rebuilds a `turns` accumulator on compaction must also
-reset or rebuild its event accumulator from the same effective entries.
+Context-window compaction is not corpus deletion. Keep pre-compaction
+`task.py` events aligned with their original turns. A platform such as Grok
+that does not persist the earlier dialogue must emit a structured partial-recall
+warning instead of claiming completeness.
 
 ---
 
@@ -862,11 +866,10 @@ threshold is computed against the raw input.
 
 ### Mishandling compaction
 
-Claude and Codex compaction events reset the `turns` array; Pi compaction first
-rebuilds the effective active branch from the latest `compaction` entry. A
-linear Pi scan is wrong because old entries remain on disk. The synthetic
-markers (`[compact summary]` / `[compact]`) are intentional — they make
-compaction visible to readers and surface correctly in `extract` output.
+Compaction markers annotate where the model context changed; they do not erase
+persisted turns. Search skips marker scoring, while context/extract retain the
+marker. Pi must still follow its active tree branch rather than linearly scanning
+abandoned branches.
 
 ### Forgetting to advance `from` past the matched token
 

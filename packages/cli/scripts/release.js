@@ -7,7 +7,7 @@
  *   tests -> pre-release commit -> synchronized bump
  *   -> version check -> version commit -> tag -> push
  */
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,8 +37,17 @@ function run(command, options = {}) {
   });
 }
 
-function output(command, options = {}) {
-  return execSync(command, {
+function runFile(command, args, options = {}) {
+  execFileSync(command, args, {
+    cwd: options.cwd ?? CLI_DIR,
+    env: process.env,
+    stdio: options.capture ? ["pipe", "pipe", "pipe"] : "inherit",
+    encoding: "utf-8",
+  });
+}
+
+function outputFile(command, args, options = {}) {
+  return execFileSync(command, args, {
     cwd: options.cwd ?? CLI_DIR,
     env: process.env,
     stdio: ["pipe", "pipe", "pipe"],
@@ -58,8 +67,44 @@ function hasGitDiff() {
   }
 }
 
-function pushTarget(type) {
-  return type === "beta" || type === "rc" ? "HEAD" : "main";
+const PRERELEASE_TYPES = new Set(["beta", "rc"]);
+
+function currentBranch() {
+  return outputFile("git", ["rev-parse", "--abbrev-ref", "HEAD"]);
+}
+
+function assertBranchMatchesType(type, branch) {
+  if (branch === "HEAD") {
+    fail("detached HEAD: check out the release branch before releasing");
+  }
+  if (PRERELEASE_TYPES.has(type)) {
+    if (branch === "main") {
+      fail(`${type} releases do not come from main (on "${branch}")`);
+    }
+    return;
+  }
+  if (branch !== "main") {
+    fail(
+      `${type} releases come from main, not "${branch}". ` +
+        "Merge this branch into main first, or use release:beta / release:rc.",
+    );
+  }
+}
+
+function assertPushLanded(branch, tag) {
+  run("git fetch origin --quiet");
+  try {
+    runFile(
+      "git",
+      ["merge-base", "--is-ancestor", tag, `origin/${branch}`],
+      { capture: true },
+    );
+  } catch {
+    fail(
+      `tag ${tag} is not reachable from origin/${branch} after push. ` +
+        "The tag may already be published; inspect before re-running.",
+    );
+  }
 }
 
 function main() {
@@ -67,6 +112,10 @@ function main() {
   if (!RELEASE_TYPES.has(type)) {
     fail(`usage: release.js <patch|minor|major|beta|rc|promote>`);
   }
+
+  const branch = currentBranch();
+  assertBranchMatchesType(type, branch);
+  console.log(`releasing ${type} from branch "${branch}"`);
 
   run("pnpm --filter @mizuikki/trellis-core test");
   run("pnpm test");
@@ -80,12 +129,13 @@ function main() {
     run("git commit -m 'chore: pre-release updates'");
   }
 
-  const version = output(`node scripts/bump-versions.js ${type}`);
+  const version = outputFile("node", ["scripts/bump-versions.js", type]);
   run("node scripts/release-preflight.js check-versions");
   run("git add package.json ../core/package.json");
-  run(`git commit -m "${version}"`);
-  run(`git tag "v${version}"`);
-  run(`git push origin ${pushTarget(type)} --tags`);
+  runFile("git", ["commit", "-m", version]);
+  runFile("git", ["tag", `v${version}`]);
+  runFile("git", ["push", "origin", `HEAD:${branch}`, `refs/tags/v${version}`]);
+  assertPushLanded(branch, `v${version}`);
 }
 
 main();

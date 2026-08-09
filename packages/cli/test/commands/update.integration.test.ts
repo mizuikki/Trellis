@@ -1155,7 +1155,7 @@ describe("update() integration", () => {
     await update({ skipAll: true });
 
     expect(fs.readFileSync(versionFilePath(), "utf-8")).toBe(VERSION);
-    expect(VERSION).toBe("1.0.3");
+    expect(VERSION).toBe("1.0.4");
 
     const updatedConfig = readProjectFile(`${DIR_NAMES.WORKFLOW}/config.yaml`);
     expect(updatedConfig).toContain(

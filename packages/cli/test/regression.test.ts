@@ -2328,7 +2328,7 @@ describe("regression: current-task path normalization", () => {
     }
   });
 
-  it("[session-current-task] task.py start also uses platform-native session env when available", () => {
+  it("[session-current-task] task.py start ignores invented CODEX_SESSION_ID", () => {
     setupTaskRepo();
     const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
 
@@ -2341,18 +2341,8 @@ describe("regression: current-task path normalization", () => {
       },
     );
 
-    expect(output).toContain("Source: session:codex_native-a");
-    const contextPath = path.join(
-      tmpDir,
-      ".trellis",
-      ".runtime",
-      "sessions",
-      "codex_native-a.json",
-    );
-    const context = JSON.parse(fs.readFileSync(contextPath, "utf-8")) as {
-      current_task: string;
-    };
-    expect(context.current_task).toBe(".trellis/tasks/issue-106");
+    expect(output).toContain("Session identity not available");
+    expect(output).not.toContain("session:codex_native-a");
   });
 
   it("[zcode-session-key] hook input and shell env resolve the same runtime key", () => {
@@ -2520,7 +2510,7 @@ print(json.dumps({
     expect(context.current_task).toBe(".trellis/tasks/issue-106");
   });
 
-  it("[session-current-task] task.py start uses OpenCode OPENCODE_RUN_ID", () => {
+  it("[session-current-task] task.py start ignores invented OPENCODE_RUN_ID", () => {
     setupTaskRepo();
     const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
 
@@ -2533,18 +2523,8 @@ print(json.dumps({
       },
     );
 
-    expect(output).toContain("Source: session:opencode_run-a");
-    const contextPath = path.join(
-      tmpDir,
-      ".trellis",
-      ".runtime",
-      "sessions",
-      "opencode_run-a.json",
-    );
-    const context = JSON.parse(fs.readFileSync(contextPath, "utf-8")) as {
-      current_task: string;
-    };
-    expect(context.current_task).toBe(".trellis/tasks/issue-106");
+    expect(output).toContain("Session identity not available");
+    expect(output).not.toContain("session:opencode_run-a");
   });
 
   it("[session-current-task] task.py finish ignores legacy .current-task when no session task is set", () => {
@@ -2864,6 +2844,42 @@ print(json.dumps({
     expect(fs.readFileSync(envFile, "utf-8")).toContain(
       "export TRELLIS_CONTEXT_ID=claude_bash-start-a",
     );
+  });
+
+  it("[env-file-dedup] keeps only the last effective repeated context export", () => {
+    setupTaskRepo();
+    const sessionStartScript = getSharedHookScripts().find(
+      (hook) => hook.name === "session-start.py",
+    )?.content;
+    writeProjectFile(
+      path.join(".claude", "hooks", "session-start.py"),
+      expectTemplateContent(sessionStartScript, "claude session-start"),
+    );
+    const envFile = path.join(tmpDir, "claude-env.sh");
+    fs.writeFileSync(envFile, "export KEEP_ME=yes\n", "utf-8");
+    const run = (sessionId: string) =>
+      runPython(
+        path.join(".claude", "hooks", "session-start.py"),
+        JSON.stringify({ session_id: sessionId, cwd: tmpDir }),
+        { CLAUDE_ENV_FILE: envFile },
+      );
+
+    run("dedup-a");
+    run("dedup-a");
+    run("dedup-b");
+    run("dedup-a");
+
+    expect(
+      fs
+        .readFileSync(envFile, "utf-8")
+        .split("\n")
+        .filter((line) => line.startsWith("export TRELLIS_CONTEXT_ID=")),
+    ).toEqual([
+      "export TRELLIS_CONTEXT_ID=claude_dedup-a",
+      "export TRELLIS_CONTEXT_ID=claude_dedup-b",
+      "export TRELLIS_CONTEXT_ID=claude_dedup-a",
+    ]);
+    expect(fs.readFileSync(envFile, "utf-8")).toContain("export KEEP_ME=yes");
   });
 
   it("[session-current-task] Cursor beforeShellExecution bridges conversation_id into task.py shell commands", () => {
@@ -4773,7 +4789,6 @@ print(len(index))
     );
     const brainstormFiles = [
       "common/skills/brainstorm.md",
-      "codex/skills/brainstorm/SKILL.md",
       "copilot/prompts/brainstorm.prompt.md",
     ];
 
@@ -4797,7 +4812,6 @@ print(len(index))
     );
     const brainstormFiles = [
       "common/skills/brainstorm.md",
-      "codex/skills/brainstorm/SKILL.md",
       "copilot/prompts/brainstorm.prompt.md",
     ];
 
@@ -6349,12 +6363,6 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
     // were updated to describe planning-time context curation instead. They must not
     // reference the deleted subcommand.
     const pkgRoot = path.resolve(__dirname, "..");
-    const codexStart = fs.readFileSync(
-      path.join(pkgRoot, "src/templates/codex/skills/start/SKILL.md"),
-      "utf-8",
-    );
-    expect(codexStart).not.toContain("task.py init-context");
-
     const copilotStart = fs.readFileSync(
       path.join(pkgRoot, "src/templates/copilot/prompts/start.prompt.md"),
       "utf-8",

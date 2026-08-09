@@ -1,10 +1,13 @@
 /**
- * Dialogue cleaning: injection-tag stripping and bootstrap-turn detection.
+ * Dialogue cleaning: injection-tag stripping, bootstrap-turn detection, and
+ * the compaction-boundary marker shared by every adapter.
  *
  * The cleaning pipeline is what makes plain `String.prototype.includes`
  * relevance ranking viable — without it, Trellis / platform injection tags
  * would dominate every search hit.
  */
+
+import type { DialogueTurn } from "./types.js";
 
 const INJECTION_TAGS: readonly string[] = [
   "system-reminder",
@@ -57,4 +60,24 @@ export function stripInjectionTags(text: string): string {
     "",
   );
   return out.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export const COMPACT_BOUNDARY_PREFIX = "[compaction boundary]";
+
+export function compactionBoundaryTurn(
+  detail: string,
+  summary?: string,
+): DialogueTurn {
+  const body = summary?.trim();
+  return {
+    role: "user",
+    text: body
+      ? `${COMPACT_BOUNDARY_PREFIX} ${detail}\n\n${body}`
+      : `${COMPACT_BOUNDARY_PREFIX} ${detail}`,
+    kind: "marker",
+  };
+}
+
+export function turnKey(turn: DialogueTurn): string {
+  return `${turn.role}\u0000${turn.text}`;
 }

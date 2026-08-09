@@ -12,9 +12,11 @@ For per-platform integration mechanics (which directory each platform writes, wh
 
 - If two platforms render `{{PYTHON_CMD}}` differently, `trellis update`'s template-hash compare reports a phantom diff after every install.
 - If two configurators that both write into `.agents/skills/` resolve `{{CMD_REF}}` per-platform, the last writer wins and clobbers the other (see `platform-integration.md` "Rule: `.agents/skills/` writes use `resolvePlaceholdersNeutral()`").
-- If `configure*()` writes through a helper but `collectTemplates()` byte-renders the raw template, hash tracking churns on every `trellis update`.
+- If code bypasses the collector-driven `writeTemplateMap()` path, hash tracking
+  can churn on every `trellis update`.
 
-A helper belongs in `shared.ts` when (a) two or more configurators need the same behavior **or** (b) a single configurator needs the helper in **both** the init write path and the update collect path — putting it in shared.ts forces both to call the same code.
+A helper belongs in `shared.ts` when two or more collectors need the same
+behavior or when it defines the shared render/write boundary.
 
 A helper does **not** belong in `shared.ts` when it encodes platform-specific formatting (e.g. Codex TOML agents, OpenCode plugin JSON, Kiro JSON agents). Those stay in the per-platform configurator.
 
@@ -88,7 +90,9 @@ Pi is the exception handled in `configurators/pi.ts`: `session_start` is notify-
 
 `configurators/shared.ts:applyPullBasedPreludeToml` — TOML equivalent for Codex.
 
-The transform must be applied in **both** `configure*()` (write path) and `collectPlatformTemplates.*` (manifest path) for class-2 platforms; otherwise hash tracking churns.
+Apply the transform while building the platform's collector map. The shared
+`writeTemplateMap()` and `collectPlatformTemplates()` rendering boundary then
+uses that same map for init and update.
 
 ### Copilot frontmatter normalization
 
@@ -128,11 +132,21 @@ After conditional blocks are stripped, both renderers run `RE_BLANK_LINES = /\n{
 
 Configurators must respect these. They are not enforced by types; tests in `test/configurators/` and `test/regression.test.ts` catch most violations.
 
-- **Init and update agree byte-for-byte.** Every file `configure*()` writes during init must appear with byte-identical content in `collectPlatformTemplates.*` for update hash tracking. Any post-write transform (`resolvePlaceholders`, `replacePythonCommandLiterals`, `wrapWithSkillFrontmatter`, `injectPullBasedPreludeMarkdown`, `normalizeCopilotMarkdownAgents`) must run in both paths.
-- **Snow is class-1 with private hooks.** `configureSnow` / `collectSnowTemplates` own `.snow/**` skills, prompt commands, agents, Snow-native hooks, and `SNOW.md`. Do not route Snow through `writeSharedHooks` for the shared Python bundle; Snow context must still honor the metadata-only UTF-8-byte contract.
+- **Collectors are the single file-set description.** Each platform owns one
+  `collect<Platform>Templates()` map. Normal platforms configure through
+  `fromTemplates()` / `writeTemplateMap()`; only residual behavior that a map
+  cannot represent stays in a custom configurator.
+- **Init and update agree byte-for-byte in both directions.** Every collected
+  file is written and every written file is collected. Tests must reject both
+  missing output and undescribed output.
+- **Snow is class-1 with private hooks.** `collectSnowTemplates` owns
+  `.snow/**` skills, prompt commands, agents, Snow-native hooks, and `SNOW.md`.
+  Do not route Snow through `writeSharedHooks`.
 - **Codex model keys are configurator-local.** Preservation of `model` /
   `model_reasoning_effort` lives in `configurators/codex.ts`, not `shared.ts`.
-- **`replacePythonCommandLiterals` runs at write time.** Helpers in this file already call it inside `writeSkills` / `writeAgents` / `writeSharedHooks`. A configurator that does its own `await writeFile(...)` must call it explicitly. If `collectTemplates()` returns the post-replacement string, the write must produce the same string.
+- **`replacePythonCommandLiterals` runs at the shared map boundary.**
+  `renderTemplateMap()` is used by both collection and `writeTemplateMap()`, so
+  individual configurators must not maintain a second rewrite path.
 - **`.agents/skills/` writes use `resolvePlaceholdersNeutral`.** See `platform-integration.md` "Rule: `.agents/skills/` writes use `resolvePlaceholdersNeutral()`". Per-platform skill roots (`.claude/skills/`, `.qoder/skills/`, etc.) keep using `resolvePlaceholders`.
 - **Class-2 agent definitions carry the pull-based prelude.** `applyPullBasedPreludeMarkdown` / `applyPullBasedPreludeToml` must run on every class-2 platform's `trellis-implement` and `trellis-check` definitions (research is intentionally exempt).
 - **Pull-based prelude wording is the same on every class-2 platform.** They all call `buildPullBasedPrelude`. A platform that hand-rolls its own prelude breaks the cross-platform contract documented in `platform-integration.md` "Active task discovery on class-2 platforms".
@@ -305,7 +319,8 @@ Correct: configurators are called from `configurators/index.ts:configurePlatform
 Most behavior here is covered by:
 
 - `test/configurators/index.test.ts` — exercises `resolvePlaceholders`, `resolvePlaceholdersNeutral`, conditional blocks, `start` filtering, `wrapWithSkillFrontmatter` throw-on-missing-description.
-- `test/configurators/platforms.test.ts` — per-platform `configurePlatform()` writes the expected files and `collectPlatformTemplates()` returns matching content.
+- `test/configurators/platforms.test.ts` — per-platform two-way file-set and byte parity.
+- `test/configurators/python-rewrite-parity.test.ts` — collector-driven writes preserve Python command rendering.
 - `test/regression.test.ts` — historical issue gates: pull-based prelude alignment between write/collect (issue #225); `.agents/skills/` neutral rendering byte-identity; Codex `trellis-start` skill present after both init and update.
 - `test/templates/<platform>.test.ts` — that the relevant resolver returns the expected set for each platform.
 

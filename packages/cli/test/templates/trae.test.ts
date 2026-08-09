@@ -113,7 +113,7 @@ describe("trae has no config.toml (no Codex CLI trust mechanism)", () => {
   });
 });
 
-describe("trae hooks.json registers SessionStart + UserPromptSubmit", () => {
+describe("trae hooks.json registers session, prompt, and shell hooks", () => {
   const hooksPath = path.join(
     repoRoot,
     "packages/cli/src/templates/trae/hooks.json",
@@ -142,11 +142,11 @@ describe("trae hooks.json registers SessionStart + UserPromptSubmit", () => {
     expect(raw).toContain(".trae/hooks/inject-workflow-state.py");
   });
 
-  it("does not register any other hook events", () => {
+  it("registers only the supported hook events", () => {
     const raw = fs.readFileSync(hooksPath, "utf-8");
     const parsed = JSON.parse(raw) as { hooks?: Record<string, unknown> };
     expect(Object.keys(parsed.hooks ?? {}).sort()).toEqual(
-      ["SessionStart", "UserPromptSubmit"].sort(),
+      ["PreToolUse", "SessionStart", "UserPromptSubmit"].sort(),
     );
   });
 
