@@ -378,10 +378,15 @@ function compactSummaryMessageIds(
   const markerSummaryIds = new Set<string>();
 
   for (const msg of messages) {
-    if (markerSummaryIds.has(msg.id)) summaryIds.add(msg.id);
     for (const part of partsByMsg.get(msg.id) ?? []) {
       const markerSummaryId = compactionMarkerSummaryId(part.data);
       if (markerSummaryId) markerSummaryIds.add(markerSummaryId);
+    }
+  }
+
+  for (const msg of messages) {
+    if (markerSummaryIds.has(msg.id)) summaryIds.add(msg.id);
+    for (const part of partsByMsg.get(msg.id) ?? []) {
       if (isCompactionSummaryPart(part.data)) {
         summaryIds.add(msg.id);
         break;

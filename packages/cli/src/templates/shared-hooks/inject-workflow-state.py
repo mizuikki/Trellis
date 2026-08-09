@@ -410,8 +410,13 @@ def main() -> int:
 
     data = _load_hook_input()
 
+    try:
+        process_cwd = os.getcwd()
+    except OSError:
+        process_cwd = None
+
     root = None
-    for candidate in (data.get("cwd"), os.getcwd()):
+    for candidate in (data.get("cwd"), process_cwd):
         if not isinstance(candidate, str) or not candidate:
             continue
         root = find_trellis_root(Path(candidate))

@@ -30,7 +30,7 @@ describe.skipIf(process.platform === "win32")("release branch safety", () => {
     writeExecutable(
       "git",
       `#!/bin/sh
-printf '%s\n' "$*" >> "$RELEASE_TEST_LOG"
+printf '%s\n' "$@" >> "$RELEASE_TEST_LOG"
 if [ "$1" = "rev-parse" ]; then
   printf '%s\n' "$RELEASE_TEST_BRANCH"
 fi
@@ -79,9 +79,11 @@ exit 0
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(message);
-    expect(readFileSync(logPath, "utf8").trim()).toBe(
-      "rev-parse --abbrev-ref HEAD",
-    );
+    expect(readFileSync(logPath, "utf8").trim().split("\n")).toEqual([
+      "rev-parse",
+      "--abbrev-ref",
+      "HEAD",
+    ]);
   });
 
   it("passes a shell-metacharacter prerelease branch as one literal Git argument", () => {
@@ -97,8 +99,9 @@ exit 0
 
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(markerPath)).toBe(false);
-    expect(readFileSync(logPath, "utf8")).toContain(
-      `push origin HEAD:${branch} --tags`,
-    );
+    const gitArgs = readFileSync(logPath, "utf8").trim().split("\n");
+    expect(gitArgs).toContain(`HEAD:${branch}`);
+    expect(gitArgs).toContain("refs/tags/v1.0.4-beta.0");
+    expect(gitArgs).not.toContain("--tags");
   });
 });

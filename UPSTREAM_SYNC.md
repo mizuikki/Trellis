@@ -92,7 +92,7 @@ the `trellis` command surface.
 ## v0.6.14 Selective Boundary
 
 Authoritative disposition map:
-`.trellis/tasks/08-09-sync-upstream-v0-6-14/research/upstream-v0.6.14-assessment.md`.
+`.trellis/tasks/archive/2026-08/08-09-sync-upstream-v0-6-14/research/upstream-v0.6.14-assessment.md`.
 
 Upstream tag `v0.6.14` = `18c028c2`. The tag is provenance only; no complete
 tag merge or wholesale cherry-pick is performed. Fork target is `1.0.4`.

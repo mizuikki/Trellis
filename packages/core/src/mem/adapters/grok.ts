@@ -250,12 +250,9 @@ export function collectGrokTurnsAndEvents(
   });
 
   if (compactions > 0 && warnings) {
-    const archive = path.join(path.dirname(s.filePath), "compaction");
     warnings.push({
       code: WARN_COMPACTION_UNRECOVERABLE,
-      message:
-        `session ${s.id}: compacted ${compactions} time(s); the turns before each boundary are not in chat_history.jsonl and cannot be recovered as dialogue. ` +
-        `Grok keeps a rendered transcript at ${archive}/ if you need to read them.`,
+      message: `session ${s.id}: compacted ${compactions} time(s); the turns before each boundary are not in chat_history.jsonl and cannot be recovered as dialogue.`,
     });
   }
 

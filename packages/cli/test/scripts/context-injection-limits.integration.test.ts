@@ -14,7 +14,43 @@ const taskScriptPath = path.join(
   "../../src/templates/trellis/scripts/task.py",
 );
 
-describe("task_context.py Python compatibility", () => {
+interface PythonInvocation {
+  command: string;
+  prefixArgs: string[];
+}
+
+function findPython(): PythonInvocation | undefined {
+  const candidates: PythonInvocation[] =
+    process.platform === "win32"
+      ? [
+          { command: "python", prefixArgs: [] },
+          { command: "python3", prefixArgs: [] },
+          { command: "py", prefixArgs: ["-3"] },
+        ]
+      : [
+          { command: "python3", prefixArgs: [] },
+          { command: "python", prefixArgs: [] },
+        ];
+  return candidates.find(
+    ({ command, prefixArgs }) =>
+      spawnSync(command, [...prefixArgs, "--version"], {
+        encoding: "utf-8",
+      }).status === 0,
+  );
+}
+
+const PYTHON = findPython();
+
+describe.skipIf(!PYTHON)("task_context.py Python compatibility", () => {
+  function validateTask(root: string, taskDir: string) {
+    if (!PYTHON) throw new Error("Python interpreter probe was skipped");
+    return spawnSync(
+      PYTHON.command,
+      [...PYTHON.prefixArgs, taskScriptPath, "validate", taskDir],
+      { cwd: root, encoding: "utf-8" },
+    );
+  }
+
   it("avoids nested multiline f-strings rejected by Python 3.9", () => {
     const source = fs.readFileSync(taskContextPath, "utf-8");
     expect(source.match(/f"[ ]{2}\{colored\(f'[^'\n]*'\s*\n\s*f?'/g) ?? []).toHaveLength(0);
@@ -41,10 +77,8 @@ describe("task_context.py Python compatibility", () => {
     fs.writeFileSync(path.join(taskDir, "check.jsonl"), "", "utf-8");
 
     try {
-      const result = spawnSync("python3", [taskScriptPath, "validate", taskDir], {
-        cwd: root,
-        encoding: "utf-8",
-      });
+      const result = validateTask(root, taskDir);
+      expect(result.error).toBeUndefined();
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain("All validations passed");
     } finally {
@@ -73,11 +107,9 @@ describe("task_context.py Python compatibility", () => {
     fs.writeFileSync(path.join(taskDir, "check.jsonl"), "", "utf-8");
 
     try {
-      const result = spawnSync("python3", [taskScriptPath, "validate", taskDir], {
-        cwd: root,
-        encoding: "utf-8",
-      });
-      expect(result.status).toBe(1);
+      const result = validateTask(root, taskDir);
+      expect(result.error).toBeUndefined();
+      expect(result.status, result.stderr).toBe(1);
       expect(result.stdout).toContain("File not found");
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

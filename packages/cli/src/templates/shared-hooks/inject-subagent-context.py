@@ -693,8 +693,13 @@ def _handle_codex_subagent_start(input_data: dict) -> None:
     if not subagent_type or not parent_session_id:
         return
 
+    try:
+        process_cwd = os.getcwd()
+    except OSError:
+        process_cwd = None
+
     repo_root = None
-    for candidate in (_string_value(input_data.get("cwd")), os.getcwd()):
+    for candidate in (_string_value(input_data.get("cwd")), process_cwd):
         if not candidate:
             continue
         repo_root = find_repo_root(candidate)
@@ -876,7 +881,12 @@ def main():
         sys.exit(0)
 
     subagent_type, original_prompt, tool_input = _parse_hook_input(input_data)
-    cwd = input_data.get("cwd", os.getcwd())
+    cwd = _string_value(input_data.get("cwd"))
+    if not cwd:
+        try:
+            cwd = os.getcwd()
+        except OSError:
+            sys.exit(0)
 
     # Only handle subagent types we care about
     if subagent_type not in AGENTS_ALL:

@@ -43,6 +43,15 @@ CONTEXT_IDENTITY_KEYS = (
 )
 TOOL_INPUT_KEYS = ("tool_input", "toolInput")
 SHELL_EVENT_RESPONSE = {"permission": "allow"}
+HOST_PLATFORM_DIRS = {
+    ".cursor": "cursor",
+    ".gemini": "gemini",
+    ".qoder": "qoder",
+    ".codebuddy": "codebuddy",
+    ".factory": "droid",
+    ".trae": "trae",
+    ".zcode": "zcode",
+}
 
 
 def _string_value(value: Any) -> str | None:
@@ -100,8 +109,9 @@ def _pending_shell_command(
 
 def _host_platform_name() -> str | None:
     for part in reversed(Path(sys.argv[0]).parts):
-        if part.startswith(".") and part not in (".", "..") and len(part) > 1:
-            return part[1:]
+        platform = HOST_PLATFORM_DIRS.get(part)
+        if platform:
+            return platform
     return None
 
 

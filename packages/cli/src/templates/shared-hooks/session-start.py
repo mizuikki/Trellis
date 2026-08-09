@@ -823,10 +823,15 @@ def main():
     except (json.JSONDecodeError, ValueError):
         hook_input = {}
 
+    try:
+        process_cwd = os.getcwd()
+    except OSError:
+        process_cwd = None
+
     # Try platform-specific env vars, hook cwd, fallback to cwd.
     project_dir = _project_dir_from_environment()
     if project_dir is None:
-        candidates = [hook_input.get("cwd"), os.getcwd()]
+        candidates = [hook_input.get("cwd"), process_cwd]
         for candidate in candidates:
             if not isinstance(candidate, str) or not candidate:
                 continue
@@ -834,8 +839,10 @@ def main():
             if (resolved / ".trellis").is_dir():
                 project_dir = resolved
                 break
+    if project_dir is None and process_cwd:
+        project_dir = Path(process_cwd).resolve()
     if project_dir is None:
-        project_dir = Path(os.getcwd()).resolve()
+        return
 
     trellis_dir = project_dir / ".trellis"
     context_key = _resolve_context_key(trellis_dir, hook_input)

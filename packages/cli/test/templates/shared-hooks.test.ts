@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -124,7 +124,102 @@ function runHookIdentityProbe(
   };
 }
 
+function runShellHostPlatformProbe(parts: string[]): string | null {
+  const root = mkdtempSync(join(tmpdir(), "trellis-shell-host-"));
+  try {
+    const hook = getSharedHookScripts().find(
+      (candidate) => candidate.name === "inject-shell-session-context.py",
+    );
+    if (!hook) throw new Error("inject-shell-session-context.py template is missing");
+    const hookPath = join(root, ...parts, hook.name);
+    mkdirSync(dirname(hookPath), { recursive: true });
+    writeFileSync(hookPath, hook.content);
+    const python = process.platform === "win32" ? "python" : "python3";
+    const output = execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import importlib.util, json, sys",
+          "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+          "module = importlib.util.module_from_spec(spec)",
+          "sys.modules[spec.name] = module",
+          "spec.loader.exec_module(module)",
+          "sys.argv[0] = sys.argv[1]",
+          "print(json.dumps(module._host_platform_name()))",
+        ].join("; "),
+        hookPath,
+      ],
+      { encoding: "utf8" },
+    );
+    return JSON.parse(output) as string | null;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function runDeletedCwdProbe(
+  hookName:
+    | "inject-subagent-context.py"
+    | "inject-workflow-state.py"
+    | "session-start.py",
+  invocation: string,
+): void {
+  const root = mkdtempSync(join(tmpdir(), "trellis-deleted-cwd-"));
+  try {
+    const hook = getSharedHookScripts().find(
+      (candidate) => candidate.name === hookName,
+    );
+    if (!hook) throw new Error(`${hookName} template is missing`);
+    const hookPath = join(root, hookName);
+    writeFileSync(hookPath, hook.content);
+    const python = process.platform === "win32" ? "python" : "python3";
+    execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import importlib.util, io, sys",
+          "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+          "module = importlib.util.module_from_spec(spec)",
+          "sys.modules[spec.name] = module",
+          "spec.loader.exec_module(module)",
+          "module.os.getcwd = lambda: (_ for _ in ()).throw(OSError('deleted cwd'))",
+          invocation,
+        ].join("; "),
+        hookPath,
+      ],
+      { encoding: "utf8" },
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 describe("shared-hooks capability table", () => {
+  it("derives shell-ticket identity only from known host directories", () => {
+    expect(runShellHostPlatformProbe([".cursor", "hooks", ".venv", "bin"])).toBe(
+      "cursor",
+    );
+    expect(runShellHostPlatformProbe([".factory", "hooks"])).toBe("droid");
+    expect(runShellHostPlatformProbe([".local", "hooks"])).toBeNull();
+  });
+
+  it("fails open when the process working directory was deleted", () => {
+    runDeletedCwdProbe(
+      "inject-subagent-context.py",
+      "module._handle_codex_subagent_start({'hook_event_name': 'SubagentStart', 'agent_type': 'trellis-research', 'session_id': 'parent'}); module.sys.stdin = io.StringIO('{\"tool_name\":\"Task\",\"tool_input\":{\"subagent_type\":\"trellis-research\",\"prompt\":\"x\"}}'); module.main()",
+    );
+    runDeletedCwdProbe(
+      "inject-workflow-state.py",
+      "module._load_hook_input = lambda: {}; assert module.main() == 0",
+    );
+    runDeletedCwdProbe(
+      "session-start.py",
+      "module._project_dir_from_environment = lambda: None; module.sys.stdin = io.StringIO('{}'); assert module.main() is None",
+    );
+  });
+
   it.each([
     ["CODEBUDDY_PROJECT_DIR", "codebuddy"],
     ["FACTORY_PROJECT_DIR", "droid"],

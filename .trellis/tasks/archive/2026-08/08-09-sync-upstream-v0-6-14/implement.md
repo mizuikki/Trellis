@@ -5,8 +5,9 @@
 - [x] **I-001 - Freeze the upstream boundary and exclusion guards.** Keep the
   29-SHA assessment authoritative and establish structural checks for excluded
   versions, manifests, topology, task/workspace churn, assets, and dogfood
-  metadata. Verify: `git rev-list --count v0.6.11..FETCH_HEAD` prints `29` and
-  every SHA appears in `research/upstream-v0.6.14-assessment.md`.
+  metadata. Verify: `FETCH_HEAD` resolves to `18c028c2`, `git rev-list --count
+  v0.6.11..18c028c2` prints `29`, and every SHA appears in
+  `research/upstream-v0.6.14-assessment.md`.
 
 - [x] **I-002 - Port Pi isolation and archived-context validation.** Adapt
   native Pi session identity/collision handling and exact same-task archive

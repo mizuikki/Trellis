@@ -970,6 +970,7 @@ describe("grokListSessions / grokExtractDialogue", () => {
       "grok-compaction-unrecoverable",
     ]);
     expect(warnings[0]?.message).toContain("cannot be recovered");
+    expect(warnings[0]?.message).not.toContain("rendered transcript");
     // The marker's summary text must not be searchable dialogue.
     expect(grokSearch(s, "summary of the earlier session").count).toBe(0);
     expect(grokSearch(s, "carry on").totalTurns).toBe(2);
@@ -1852,6 +1853,48 @@ describe.skipIf(!ZCODE_PY)("zcodeListSessions / zcodeExtractDialogue", () => {
     expect(events[0]?.turnIndex).toBe(1);
     expect(events[1]?.taskDir).toContain("new-task");
     expect(events[1]?.turnIndex).toBe(3);
+  });
+
+  it("marks a referenced summary that precedes its compaction marker", () => {
+    buildZcodeDb({
+      sessions: [
+        { id: "s1", directory: "/p", time_created: 1, time_updated: 2 },
+      ],
+      messages: [
+        { id: "m_summary", session_id: "s1", time_created: 10, role: "user" },
+        {
+          id: "m_marker",
+          session_id: "s1",
+          time_created: 20,
+          role: "assistant",
+        },
+      ],
+      parts: [
+        {
+          message_id: "m_summary",
+          time_created: 10,
+          data: { type: "text", text: "summary before marker" },
+        },
+        {
+          message_id: "m_marker",
+          time_created: 20,
+          data: {
+            type: "compaction",
+            replace: true,
+            summaryMessageId: "m_summary",
+          },
+        },
+      ],
+    });
+
+    const turns = zcodeExtractDialogue({
+      platform: "zcode",
+      id: "s1",
+      filePath: ZCODE_DB,
+    });
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.kind).toBe("marker");
+    expect(turns[0]?.text).toContain("summary before marker");
   });
 
   it("degrades to [] when the db file is corrupt", () => {

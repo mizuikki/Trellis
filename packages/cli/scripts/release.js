@@ -134,7 +134,7 @@ function main() {
   run("git add package.json ../core/package.json");
   runFile("git", ["commit", "-m", version]);
   runFile("git", ["tag", `v${version}`]);
-  runFile("git", ["push", "origin", `HEAD:${branch}`, "--tags"]);
+  runFile("git", ["push", "origin", `HEAD:${branch}`, `refs/tags/v${version}`]);
   assertPushLanded(branch, `v${version}`);
 }
 
