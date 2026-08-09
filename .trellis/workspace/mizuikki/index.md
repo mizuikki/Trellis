@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
-- **Last Active**: 2026-08-09
+- **Total Sessions**: 13
+- **Last Active**: 2026-08-10
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~431 | Active |
+| `journal-1.md` | ~455 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-08-10 | Dogfood deployment 1.0.4 | `9d71cad4`, `3849e742`, `6d2c50a2` | `chore/dogfood-upgrade-1.0.4` |
 | 12 | 2026-08-09 | Sync upstream to v0.6.14 | `e677bd4d`, `ad5a302d`, `223b08d9` | `chore/sync-upstream-v0.6.14` |
 | 11 | 2026-08-01 | Sync upstream v0.6.11 | `5916e352` | `chore/sync-upstream-v0.6.11` |
 | 10 | 2026-07-27 | Selectively sync upstream v0.6.9 | `abe9102b` | `chore/sync-upstream-v0.6.9` |
