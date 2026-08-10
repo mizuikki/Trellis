@@ -453,3 +453,25 @@ Created and approved the dogfood upgrade task, built the 1.0.4 CLI, generated an
 ### Status
 
 [OK] **Completed**
+
+
+## Session 14: Fix Windows shell cwd normalization
+
+**Date**: 2026-08-10
+**Task**: Fix Windows shell cwd normalization
+**Package**: cli
+**Branch**: `fix/windows-shell-cwd-normalization`
+
+### Summary
+
+Normalized MSYS, Cygwin, and WSL-style cwd payloads before shared shell-hook root discovery, with regression coverage for Windows conversion and fallback behavior.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f8ecb5bc` | (see git log) |
+
+### Status
+
+[OK] **Completed**
