@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shlex
 import sys
 import time
@@ -61,11 +62,33 @@ def _string_value(value: Any) -> str | None:
     return None
 
 
+def _normalize_windows_shell_path(path_str: str) -> str:
+    """Normalize unambiguous Unix-style drive mounts on native Windows."""
+    if not path_str or not sys.platform.startswith("win"):
+        return path_str
+
+    if re.match(r"^[A-Za-z]:[\/]", path_str):
+        return path_str
+
+    for pattern in (
+        r"^/([A-Za-z])/(.*)",
+        r"^/cygdrive/([A-Za-z])/(.*)",
+        r"^/mnt/([A-Za-z])/(.*)",
+    ):
+        match = re.match(pattern, path_str)
+        if match:
+            drive, rest = match.group(1).upper(), match.group(2)
+            rest = rest.replace("/", "\\")
+            return f"{drive}:\\{rest}"
+
+    return path_str
+
+
 def _resolve_trellis_root(hook_input: dict[str, Any]) -> Path | None:
     candidates: list[Path] = []
     payload_cwd = _string_value(hook_input.get("cwd"))
     if payload_cwd:
-        candidates.append(Path(payload_cwd))
+        candidates.append(Path(_normalize_windows_shell_path(payload_cwd)))
     try:
         candidates.append(Path(os.getcwd()))
     except OSError:
