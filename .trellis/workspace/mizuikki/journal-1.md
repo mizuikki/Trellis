@@ -429,3 +429,27 @@ Selectively synchronized upstream v0.6.14 into fork version 1.0.4, preserved for
 ### Status
 
 [OK] **Completed**
+
+
+## Session 13: Dogfood deployment 1.0.4
+
+**Date**: 2026-08-10
+**Task**: Dogfood deployment 1.0.4
+**Package**: cli
+**Branch**: `chore/dogfood-upgrade-1.0.4`
+
+### Summary
+
+Created and approved the dogfood upgrade task, built the 1.0.4 CLI, generated and reviewed an isolated dogfood preview, applied the deployment patch, passed lint/typecheck/build/test and version checks, then archived the task.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9d71cad4` | (see git log) |
+| `3849e742` | (see git log) |
+| `6d2c50a2` | (see git log) |
+
+### Status
+
+[OK] **Completed**
