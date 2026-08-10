@@ -158,6 +158,50 @@ function runShellHostPlatformProbe(parts: string[]): string | null {
   }
 }
 
+function runShellRootCandidateProbe(
+  payloadCwd: string | null,
+  processCwd: string | null,
+  platform = "win32",
+): string[] {
+  const root = mkdtempSync(join(tmpdir(), "trellis-shell-root-"));
+  try {
+    const hook = getSharedHookScripts().find(
+      (candidate) => candidate.name === "inject-shell-session-context.py",
+    );
+    if (!hook) throw new Error("inject-shell-session-context.py template is missing");
+    const hookPath = join(root, hook.name);
+    writeFileSync(hookPath, hook.content);
+    const python = process.platform === "win32" ? "python" : "python3";
+    const output = execFileSync(
+      python,
+      [
+        "-c",
+        [
+          "import importlib.util, json, sys",
+          "spec = importlib.util.spec_from_file_location('hook', sys.argv[1])",
+          "module = importlib.util.module_from_spec(spec)",
+          "sys.modules[spec.name] = module",
+          "spec.loader.exec_module(module)",
+          "module.sys.platform = sys.argv[2]",
+          "seen = []",
+          "module._find_trellis_root = lambda candidate: seen.append(str(candidate))",
+          "module.os.getcwd = (lambda: (_ for _ in ()).throw(OSError('deleted cwd'))) if sys.argv[4] == '__error__' else (lambda: sys.argv[4])",
+          "module._resolve_trellis_root({'cwd': None if sys.argv[3] == '__none__' else sys.argv[3]})",
+          "print(json.dumps(seen))",
+        ].join("; "),
+        hookPath,
+        platform,
+        payloadCwd ?? "__none__",
+        processCwd ?? "__error__",
+      ],
+      { encoding: "utf8" },
+    );
+    return JSON.parse(output) as string[];
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function runDeletedCwdProbe(
   hookName:
     | "inject-subagent-context.py"
@@ -197,6 +241,31 @@ function runDeletedCwdProbe(
 }
 
 describe("shared-hooks capability table", () => {
+  it.each([
+    ["/c/Users/dev/repo", "C:\\Users\\dev\\repo"],
+    ["/cygdrive/d/work/repo", "D:\\work\\repo"],
+    ["/mnt/e/src/repo", "E:\\src\\repo"],
+    ["F:\\native\\repo", "F:\\native\\repo"],
+  ])(
+    "normalizes Windows shell cwd %s before root discovery",
+    (cwd, expected) => {
+      expect(runShellRootCandidateProbe(cwd, "G:\\fallback")).toEqual([
+        expected,
+        "G:\\fallback",
+      ]);
+    },
+  );
+
+  it("preserves non-Windows cwd paths and the process-cwd fallback", () => {
+    expect(
+      runShellRootCandidateProbe("/c/work/repo", "/fallback", "linux"),
+    ).toEqual(["/c/work/repo", "/fallback"]);
+    expect(runShellRootCandidateProbe(null, "/fallback", "linux")).toEqual([
+      "/fallback",
+    ]);
+    expect(runShellRootCandidateProbe(null, null)).toEqual([]);
+  });
+
   it("derives shell-ticket identity only from known host directories", () => {
     expect(runShellHostPlatformProbe([".cursor", "hooks", ".venv", "bin"])).toBe(
       "cursor",
